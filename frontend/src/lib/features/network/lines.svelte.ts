@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { getLine, getLines, type LineDetail, type Route, type Stop } from '$lib/api/generated';
+import { getLine, getLines, type LineDetail, type LineRoute, type Stop } from '$lib/api/generated';
 import { inkFor } from '$lib/features/lines/line-style';
 import { mapPosition } from './place';
 import { STOP_COORDS, type LngLat } from './routes.geo';
@@ -21,7 +21,7 @@ export type Line = {
   type: string;
   color: string;
   ink: string;
-  routes: Route[];
+  routes: LineRoute[];
   /** Outbound stop names in travel order; the map and menus draw the line this way. */
   stops: string[];
   /** Side of the street (in line widths) so lines sharing a road run side by side. */

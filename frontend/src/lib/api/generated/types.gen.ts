@@ -179,7 +179,7 @@ export type LineDetail = {
     readonly id: number;
     name: string;
     number: string;
-    routes: Array<Route>;
+    routes: Array<LineRoute>;
     type: string;
 };
 
@@ -188,6 +188,34 @@ export type LineInput = {
     name: string;
     number: string;
     type: string;
+};
+
+export type LineRoute = {
+    /**
+     * Outbound leaves the line's first stop, inbound returns to it.
+     */
+    bound: 'outbound' | 'inbound';
+    /**
+     * Where the route heads, i.e. the name of its last stop.
+     */
+    direction: string;
+    id: number;
+    /**
+     * Stops in travel order.
+     */
+    stops: Array<LineRouteStop>;
+};
+
+export type LineRouteStop = {
+    /**
+     * Stop ID
+     */
+    id: number;
+    name: string;
+    /**
+     * 1-based order on the route
+     */
+    position: number;
 };
 
 export type LoginInput = {
@@ -208,37 +236,13 @@ export type LoginResponse = {
 };
 
 export type Route = {
-    /**
-     * Outbound leaves the line's first stop, inbound returns to it.
-     */
-    bound: 'outbound' | 'inbound';
-    /**
-     * Where the route heads, i.e. the name of its last stop.
-     */
-    direction: string;
-    id: number;
-    /**
-     * Stops in travel order.
-     */
-    stops: Array<RouteStop>;
-};
-
-export type RouteCall = {
-    stop: StopSummary;
-    /**
-     * 1-based position on the route.
-     */
-    stop_order: number;
-};
-
-export type RouteDetail = {
     direction: 'outbound' | 'inbound';
     id: number;
     line_id: number;
     /**
      * Stops in travel order.
      */
-    stops: Array<RouteCall>;
+    stops: Array<RouteStop>;
 };
 
 export type RouteInput = {
@@ -251,15 +255,11 @@ export type RouteInput = {
 };
 
 export type RouteStop = {
+    stop: StopSummary;
     /**
-     * Stop ID
+     * 1-based position on the route.
      */
-    id: number;
-    name: string;
-    /**
-     * 1-based order on the route
-     */
-    position: number;
+    stop_order: number;
 };
 
 export type Stop = {
@@ -570,7 +570,7 @@ export type LineDetailWritable = {
     color: string;
     name: string;
     number: string;
-    routes: Array<Route>;
+    routes: Array<LineRoute>;
     type: string;
 };
 
@@ -828,9 +828,9 @@ export type CreateLineData = {
 
 export type CreateLineErrors = {
     /**
-     * Invalid line ID or input data
+     * The request body is invalid. Nothing is saved.
      */
-    400: Error;
+    400: ValidationError;
     /**
      * Missing, invalid or expired access token
      */
@@ -862,7 +862,7 @@ export type DeleteLineData = {
 
 export type DeleteLineErrors = {
     /**
-     * Invalid line ID or input data
+     * Invalid line ID
      */
     400: Error;
     /**
@@ -873,6 +873,10 @@ export type DeleteLineErrors = {
      * Line not found
      */
     404: Error;
+    /**
+     * The line still has routes. Delete them first.
+     */
+    409: Error;
 };
 
 export type DeleteLineError = DeleteLineErrors[keyof DeleteLineErrors];
@@ -900,7 +904,7 @@ export type GetLineData = {
 
 export type GetLineErrors = {
     /**
-     * Invalid line ID or input data
+     * Invalid line ID
      */
     400: Error;
     /**
@@ -934,9 +938,9 @@ export type UpdateLineData = {
 
 export type UpdateLineErrors = {
     /**
-     * Invalid line ID or input data
+     * The request body or the ID is invalid. Nothing is saved.
      */
-    400: Error;
+    400: ValidationError;
     /**
      * Missing, invalid or expired access token
      */
@@ -998,13 +1002,13 @@ export type CreateRouteData = {
 
 export type CreateRouteErrors = {
     /**
+     * The request body is invalid. Nothing is saved.
+     */
+    400: ValidationError;
+    /**
      * Missing, invalid or expired access token
      */
     401: Error;
-    /**
-     * The request body is invalid. Nothing is saved.
-     */
-    422: ValidationError;
 };
 
 export type CreateRouteError = CreateRouteErrors[keyof CreateRouteErrors];
@@ -1013,7 +1017,7 @@ export type CreateRouteResponses = {
     /**
      * Route created successfully
      */
-    201: RouteDetail;
+    201: Route;
 };
 
 export type CreateRouteResponse = CreateRouteResponses[keyof CreateRouteResponses];
@@ -1044,7 +1048,7 @@ export type DeleteRouteErrors = {
      */
     404: Error;
     /**
-     * The route has trips and cannot be deleted
+     * The route still has trips. Delete them first.
      */
     409: Error;
 };
@@ -1089,7 +1093,7 @@ export type GetRouteResponses = {
     /**
      * Route detail
      */
-    200: RouteDetail;
+    200: Route;
 };
 
 export type GetRouteResponse = GetRouteResponses[keyof GetRouteResponses];
@@ -1108,9 +1112,9 @@ export type UpdateRouteData = {
 
 export type UpdateRouteErrors = {
     /**
-     * Invalid route ID
+     * The request body or the ID is invalid. Nothing is saved.
      */
-    400: Error;
+    400: ValidationError;
     /**
      * Missing, invalid or expired access token
      */
@@ -1120,13 +1124,9 @@ export type UpdateRouteErrors = {
      */
     404: Error;
     /**
-     * The route has trips that would no longer fit it
+     * The route has trips, so its stops cannot change
      */
     409: Error;
-    /**
-     * The request body is invalid. Nothing is saved.
-     */
-    422: ValidationError;
 };
 
 export type UpdateRouteError = UpdateRouteErrors[keyof UpdateRouteErrors];
@@ -1135,7 +1135,7 @@ export type UpdateRouteResponses = {
     /**
      * Route updated successfully
      */
-    200: RouteDetail;
+    200: Route;
 };
 
 export type UpdateRouteResponse = UpdateRouteResponses[keyof UpdateRouteResponses];
@@ -1317,7 +1317,7 @@ export type GetStopLinesData = {
 
 export type GetStopLinesErrors = {
     /**
-     * Invalid line ID or input data
+     * Invalid line ID
      */
     400: Error;
     /**

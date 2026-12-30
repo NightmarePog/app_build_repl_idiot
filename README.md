@@ -112,13 +112,18 @@ a používá tajnou proměnnou `POSTGRES_PASSWORD`.
 
 ## Správa sítě (fáze 5)
 
-- Zápisy (`POST`, `PUT`, `DELETE` na `/stops`, `/routes` a `/trips`) vrací u špatných dat `422`
-  s polem `details`: název pole a důvod. Neplatné ID vrací `400`, neexistující záznam `404`.
+- Zápisy (`POST`, `PUT`, `DELETE` na `/stops`, `/lines`, `/routes` a `/trips`) vrací u špatných dat
+  pole `details`: název pole a důvod. Stav určuje kontrakt daného zdroje: zastávky a spoje `422`,
+  linky a trasy `400` (`@ApiResource(invalidBody = …)`, podle toho odpovídá server i OpenAPI).
+  Neplatné ID vrací `400`, neexistující záznam `404`.
 - Zastávku na trase nejde smazat: `409` vrátí i seznam linek, které přes ni jedou. Totéž hlídá
   databáze (`ON DELETE RESTRICT`, V25). Úprava zastávky její vazby nemění.
 - Přestupní zastávka se počítá z tras při čtení, neukládá se.
-- Trasu, po které jezdí spoje, nejde smazat ani jí změnit zastávky (`409`), nejdřív se musí
-  smazat spoje.
+- Linku s trasami nejde smazat (`409`), nejdřív se musí smazat trasy. Trasu, po které jezdí spoje,
+  nejde smazat ani jí změnit zastávky nebo jejich pořadí (`409`), nejdřív se musí smazat spoje; linku
+  a směr změnit jde a spoje se přesunou s ní. Totéž hlídá databáze (V10, V27).
+- Linka má v každém směru nejvýš jednu trasu a číslo linky je jedinečné bez ohledu na velikost
+  písmen.
 - Pravidla jízdního řádu kontroluje `Timetable` před uložením, aby odpověď uměla říct, které pole
   je špatně; stejná pravidla drží i triggery v databázi.
 - Mapa kreslí zastávky ze souřadnic `x` a `y` z API, takže přesun v administraci se na mapě hned

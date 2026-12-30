@@ -5,7 +5,7 @@
   import { linesHref } from '$lib/links';
   import { page } from '$app/state';
   import { ArrowRight, BusFront, ChevronRight, Clock, MapPin, TramFront } from '@lucide/svelte';
-  import { getLine, type LineDetail, type Route } from '$lib/api/generated';
+  import { getLine, type LineDetail, type LineRoute } from '$lib/api/generated';
   import PageState from '$lib/components/PageState.svelte';
   import LoadingState from '$lib/components/LoadingState.svelte';
   import { goto } from '$app/navigation';
@@ -71,7 +71,7 @@
    * Direction from the URL; without one, the first direction that has trips, so the page never
    * opens on an empty timetable when the other direction runs.
    */
-  const route = $derived.by<Route | undefined>(() => {
+  const route = $derived.by<LineRoute | undefined>(() => {
     if (!line) return undefined;
     const pick = line.routes.find((r) => r.bound === asked);
     if (pick) return pick;

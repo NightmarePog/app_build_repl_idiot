@@ -65,7 +65,12 @@ class NetworkEditIntegrationTest {
 
   @AfterEach
   void removeNetwork() {
-    sql.update("DELETE FROM line WHERE name = ?", PREFIX);
+    var ours = " IN (SELECT id FROM line WHERE name LIKE ?)";
+    sql.update(
+        "DELETE FROM trip WHERE route_id IN (SELECT id FROM route WHERE line_id" + ours + ")",
+        PREFIX + "%");
+    sql.update("DELETE FROM route WHERE line_id" + ours, PREFIX + "%");
+    sql.update("DELETE FROM line WHERE name LIKE ?", PREFIX + "%");
     sql.update("DELETE FROM station WHERE name LIKE ?", PREFIX + "%");
   }
 
@@ -103,7 +108,13 @@ class NetworkEditIntegrationTest {
       assertEquals(404, request(method, path, null).statusCode());
     }
     assertEquals(404, request("PUT", path, route("inbound", reversed)).statusCode());
-    assertEquals(400, request("GET", "/routes/0", null).statusCode());
+    assertEquals(204, request("DELETE", "/lines/" + line, null).statusCode());
+    for (var id : List.of("0", "x")) {
+      for (var method : List.of("GET", "DELETE")) {
+        assertEquals(400, request(method, "/routes/" + id, null).statusCode());
+      }
+      assertRefused(400, "PUT", "/routes/" + id, route("inbound", reversed), "id");
+    }
   }
 
   @Test
@@ -114,15 +125,22 @@ class NetworkEditIntegrationTest {
     assertInvalid("/routes", route("sideways", stops.subList(0, 2)), "direction");
     assertInvalid("/routes", route("inbound", stops.subList(0, 1)), "stop_ids");
     assertInvalid("/routes", route("inbound", List.of()), "stop_ids");
-    assertInvalid("/routes", route("inbound", List.of(stops.get(0), 9999999L)), "stop_ids[1]");
-    assertInvalid("/routes", route("inbound", List.of(stops.get(0), stops.get(0))), "stop_ids[1]");
+    assertInvalid("/routes", route("inbound", List.of(stops.get(0), 9999999L)), "stop_ids");
+    assertInvalid("/routes", route("inbound", List.of(stops.get(0), stops.get(0))), "stop_ids");
     assertInvalid(
-        "/routes", route("inbound", stops).replace("" + stops.get(3), "null"), "stop_ids[3]");
+        "/routes", route("inbound", stops).replace("" + stops.get(3), "null"), "stop_ids");
+    assertInvalid(
+        "/routes", route("inbound", stops).replace("" + stops.get(3), "\"x\""), "stop_ids");
     assertInvalid(
         "/routes",
         route("inbound", stops).replace("\"line_id\":" + line, "\"line_id\":9999999"),
         "line_id");
     assertInvalid("/routes", "{}", "line_id", "direction", "stop_ids");
+    var reasons =
+        request("POST", "/routes", route("inbound", List.of(stops.get(0), stops.get(0), 9999999L)))
+            .body();
+    assertTrue(reasons.contains("Stop " + stops.get(0) + " appears on the route more than once"));
+    assertTrue(reasons.contains("Stop 9999999 does not exist"));
     assertEquals(
         1, sql.queryForObject("SELECT count(*) FROM route WHERE line_id = ?", int.class, line));
   }
@@ -132,11 +150,42 @@ class NetworkEditIntegrationTest {
     var route = id(request("POST", "/routes", route("outbound", stops.subList(0, 3))));
     var trip = id(request("POST", "/trips", trip(route, 9 * 60, stops.subList(0, 3))));
     var path = "/routes/" + route;
-    assertEquals(409, request("DELETE", path, null).statusCode());
-    assertEquals(409, request("PUT", path, route("outbound", stops)).statusCode());
-    assertEquals(409, request("PUT", path, route("inbound", stops.subList(0, 3))).statusCode());
-    // Saving a form without a change is not a change.
-    assertEquals(200, request("PUT", path, route("outbound", stops.subList(0, 3))).statusCode());
+    var timetable = request("GET", "/trips/" + trip, null).body();
+    assertError(409, "Route has trips, delete them first", request("DELETE", path, null));
+    assertError(
+        409, "Line has routes, delete them first", request("DELETE", "/lines/" + line, null));
+    for (var other :
+        List.of(stops, stops.subList(0, 2), stops.subList(0, 3).reversed(), stops.subList(1, 4))) {
+      assertError(
+          409,
+          "Route has trips, its stops cannot change",
+          request("PUT", path, route("outbound", other)));
+    }
+    assertEquals(timetable, request("GET", "/trips/" + trip, null).body());
+
+    // The line and direction may change, and the trips follow.
+    var target =
+        id(
+            request(
+                "POST",
+                "/lines",
+                """
+                {"number":"NE2","name":"%s2","type":"bus","color":"#4F46E5"}
+                """
+                    .formatted(PREFIX)));
+    var moved =
+        request(
+            "PUT",
+            path,
+            route("inbound", stops.subList(0, 3))
+                .replace("\"line_id\":" + line, "\"line_id\":" + target));
+    assertEquals(200, moved.statusCode(), moved.body());
+    var detail = mapper.readTree(request("GET", "/trips/" + trip, null).body());
+    assertEquals("inbound", detail.get("direction").asString());
+    assertEquals("NE2", detail.at("/line/number").asString());
+    assertEquals(stops.subList(0, 3), stopIds(detail));
+    assertEquals(204, request("DELETE", "/lines/" + line, null).statusCode());
+    line = target;
     assertEquals(204, request("DELETE", "/trips/" + trip, null).statusCode());
     assertEquals(200, request("PUT", path, route("inbound", stops)).statusCode());
   }
@@ -167,7 +216,7 @@ class NetworkEditIntegrationTest {
     // The same trip may be saved again without colliding with itself.
     assertEquals(200, request("PUT", path, trip(route, 8 * 60, shorter)).statusCode());
     var other = id(request("POST", "/trips", trip(route, 10 * 60, stops)));
-    assertRefused("PUT", path, trip(route, 10 * 60, stops), "stops[0].departure_time");
+    assertRefused(422, "PUT", path, trip(route, 10 * 60, stops), "stops[0].departure_time");
     assertEquals(shorter, stopIds(mapper.readTree(request("GET", path, null).body())));
 
     assertEquals(204, request("DELETE", path, null).statusCode());
@@ -221,6 +270,20 @@ class NetworkEditIntegrationTest {
     }
   }
 
+  @Test
+  void simultaneousRoutesCannotShareADirection() throws Exception {
+    try (var pool = Executors.newFixedThreadPool(6)) {
+      Callable<Integer> create =
+          () -> request("POST", "/routes", route("outbound", stops)).statusCode();
+      var answers = new ArrayList<Integer>();
+      for (var future : pool.invokeAll(IntStream.range(0, 6).mapToObj(index -> create).toList())) {
+        answers.add(future.get());
+      }
+      assertEquals(1, answers.stream().filter(status -> status == 201).count(), "" + answers);
+      assertEquals(5, answers.stream().filter(status -> status == 400).count(), "" + answers);
+    }
+  }
+
   private String route(String direction, List<Long> stopIds) {
     return "{\"line_id\":%d,\"direction\":\"%s\",\"stop_ids\":%s}"
         .formatted(line, direction, stopIds);
@@ -249,14 +312,22 @@ class NetworkEditIntegrationTest {
         .count();
   }
 
+  /** Routes answer an invalid body with 400, trips with 422. */
   private void assertInvalid(String path, String body, String... fields) throws Exception {
-    assertRefused("POST", path, body, fields);
+    assertRefused(path.equals("/routes") ? 400 : 422, "POST", path, body, fields);
   }
 
-  private void assertRefused(String method, String path, String body, String... fields)
+  private void assertError(int status, String error, HttpResponse<String> response)
+      throws Exception {
+    assertEquals(status, response.statusCode(), response.body());
+    assertEquals(
+        mapper.readTree("{\"error\":\"" + error + "\"}"), mapper.readTree(response.body()));
+  }
+
+  private void assertRefused(int status, String method, String path, String body, String... fields)
       throws Exception {
     var response = request(method, path, body);
-    assertEquals(422, response.statusCode(), body + response.body());
+    assertEquals(status, response.statusCode(), body + response.body());
     var error = mapper.readTree(response.body());
     assertFalse(error.get("error").asString().isBlank());
     var named =

@@ -224,7 +224,7 @@ class OpenApiExportTest {
 
   /** Each phase-5 contract in docs/assignment/phase-5 is binding for the paths it lists. */
   @ParameterizedTest
-  @ValueSource(strings = {"auth", "stops"})
+  @ValueSource(strings = {"auth", "stops", "lines-routes"})
   @SuppressWarnings("unchecked")
   void matchesPhaseFiveContract(String part) throws Exception {
     var docs =
@@ -260,14 +260,20 @@ class OpenApiExportTest {
                   .replaceFirst(".*/", ""),
               name + " " + response.getKey());
         }
-        var secured = !((java.util.List<?>) operation.getValue().get("security")).isEmpty();
-        assertEquals(secured, actual.has("security"), name);
+        var security =
+            (java.util.List<?>)
+                operation.getValue().getOrDefault("security", binding.get("security"));
+        assertEquals(!security.isEmpty(), actual.has("security"), name);
       }
     }
     var schemas =
         (Map<String, Map<String, Object>>)
             ((Map<String, Object>) binding.get("components")).get("schemas");
     for (var name : schemas.keySet()) {
+      // A number or an enum such as Id and Direction is written out where it is used.
+      if (Set.of("integer", "string").contains(schemas.get(name).getOrDefault("type", ""))) {
+        continue;
+      }
       var expected = flatten(schemas, schemas.get(name));
       var actual = generated.get("components").get("schemas").get(name);
       assertNotNull(actual, name);

@@ -1,0 +1,458 @@
+openapi: 3.1.0
+
+info:
+  title: Think different Transit API – Phase 5 Line and Route Management
+  version: 2.0.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    Line and route management for the administration introduced in phase 5.
+    The line data shape is unchanged from phase 3. Reading lines
+    (`GET /lines`, `GET /lines/{id}`) stays as defined in phase 3.
+
+    A route belongs to exactly one line, has a direction and an ordered list
+    of stops. Trips (phase 4) follow a route, and `route_id` in a trip is the
+    `id` of a route.
+
+    Changes against phase 3:
+    - `POST`, `PUT` and `DELETE` require the administrator access token from
+      `POST /api/v1/auth/login`. The shared API key is no longer valid.
+    - A line with routes cannot be deleted (`409`).
+    - Routes can be created, read, updated and deleted.
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Lines
+    description: Line management
+  - name: Routes
+    description: Route management
+
+paths:
+  /lines:
+    post:
+      tags:
+        - Lines
+      summary: Create a line
+      operationId: createLine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineInput"
+      responses:
+        "201":
+          description: Line created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Line"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /lines/{id}:
+    parameters:
+      - $ref: "#/components/parameters/LineId"
+
+    put:
+      tags:
+        - Lines
+      summary: Update a line
+      description: Replaces the data of an existing line. Its routes stay unchanged.
+      operationId: updateLine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineInput"
+      responses:
+        "200":
+          description: Line updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Line"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      tags:
+        - Lines
+      summary: Delete a line
+      description: A line can be deleted only when it has no routes.
+      operationId: deleteLine
+      responses:
+        "204":
+          description: Line deleted successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The line still has routes. Delete them first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Line has routes, delete them first
+
+  /routes:
+    post:
+      tags:
+        - Routes
+      summary: Create a route
+      operationId: createRoute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RouteInput"
+      responses:
+        "201":
+          description: Route created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Route"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /routes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/RouteId"
+
+    get:
+      tags:
+        - Routes
+      summary: Get route detail
+      description: Returns the route including its stops in order.
+      operationId: getRoute
+      security: []
+      responses:
+        "200":
+          description: Route detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Route"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags:
+        - Routes
+      summary: Update a route
+      description: >
+        Replaces the data of an existing route. When the route already has
+        trips, its stops and their order cannot change (`409`); the line and
+        direction can.
+      operationId: updateRoute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RouteInput"
+      responses:
+        "200":
+          description: Route updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Route"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The route has trips, so its stops cannot change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Route has trips, its stops cannot change
+
+    delete:
+      tags:
+        - Routes
+      summary: Delete a route
+      description: A route can be deleted only when it has no trips.
+      operationId: deleteRoute
+      responses:
+        "204":
+          description: Route deleted successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The route still has trips. Delete them first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Route has trips, delete them first
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >
+        Administrator access token returned by `POST /api/v1/auth/login`.
+        Send it in the Authorization header as `Bearer <token>`.
+
+  parameters:
+    LineId:
+      name: id
+      in: path
+      required: true
+      description: Line ID
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 1
+    RouteId:
+      name: id
+      in: path
+      required: true
+      description: Route ID
+      schema:
+        $ref: "#/components/schemas/Id"
+      example: 12
+
+  responses:
+    BadRequest:
+      description: >
+        The ID in the path is not a positive integer (e.g. `abc` or `-1`).
+        A valid ID of a line or route that does not exist returns `404`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationFailed:
+      description: >
+        Invalid request body, including a `line_id` or `stop_ids` item that
+        does not exist. Nothing is saved. For `PUT`, an ID in the path that is
+        not a positive integer also returns `400`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            error: Invalid request data
+            details:
+              - field: stop_ids
+                message: Stop 42 appears on the route more than once
+    Unauthorized:
+      description: Missing, invalid or expired access token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Unauthorized
+    NotFound:
+      description: The requested line or route does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Route not found
+
+  schemas:
+    Id:
+      type: integer
+      minimum: 1
+
+    Direction:
+      type: string
+      enum: [outbound, inbound]
+      description: >
+        `outbound` travels away from the line's starting stop; `inbound`
+        travels back towards it. Same values as `direction` in phase 4.
+
+    Line:
+      type: object
+      required: [id, number, name, type, color]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        number:
+          type: string
+          maxLength: 20
+          examples:
+            - B
+        name:
+          type: string
+          maxLength: 255
+          examples:
+            - Yellow Line
+        type:
+          type: string
+          maxLength: 50
+          examples:
+            - metro
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          examples:
+            - "#F4C542"
+
+    LineInput:
+      type: object
+      required: [number, name, type, color]
+      properties:
+        number:
+          type: string
+          minLength: 1
+          maxLength: 20
+          examples:
+            - B
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          examples:
+            - Yellow Line
+        type:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples:
+            - metro
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          examples:
+            - "#F4C542"
+
+    StopSummary:
+      type: object
+      required: [id, name, image_url]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+          maxLength: 255
+          examples:
+            - Kernel Hub
+        image_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 255
+
+    RouteStop:
+      type: object
+      required: [stop_order, stop]
+      properties:
+        stop_order:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+        stop:
+          $ref: "#/components/schemas/StopSummary"
+
+    Route:
+      type: object
+      required: [id, line_id, direction, stops]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        line_id:
+          $ref: "#/components/schemas/Id"
+        direction:
+          $ref: "#/components/schemas/Direction"
+        stops:
+          type: array
+          minItems: 2
+          description: Stops of the route ordered by `stop_order`, starting at 1.
+          items:
+            $ref: "#/components/schemas/RouteStop"
+
+    RouteInput:
+      type: object
+      required: [line_id, direction, stop_ids]
+      properties:
+        line_id:
+          description: ID of an existing line.
+          allOf:
+            - $ref: "#/components/schemas/Id"
+        direction:
+          $ref: "#/components/schemas/Direction"
+        stop_ids:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          description: IDs of existing stops in route order. A stop may appear at most once.
+          items:
+            $ref: "#/components/schemas/Id"
+          examples:
+            - [3, 7, 12]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          examples:
+            - Route not found
+
+    ValidationError:
+      type: object
+      required: [error, details]
+      properties:
+        error:
+          type: string
+          examples:
+            - Invalid request data
+        details:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/FieldError"
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: Name of the invalid field from the request body.
+          examples:
+            - stop_ids
+        message:
+          type: string
+          description: Why the value is invalid.
+          examples:
+            - Stop 42 does not exist

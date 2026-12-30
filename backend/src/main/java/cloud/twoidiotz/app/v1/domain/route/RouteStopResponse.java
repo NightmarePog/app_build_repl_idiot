@@ -6,9 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @SnakeCase
 @Schema(
-    name = "RouteCall",
+    name = "RouteStop",
     requiredProperties = {"stop_order", "stop"})
-public record RouteCallResponse(
+public record RouteStopResponse(
     @Schema(minimum = "1", example = "2", description = "1-based position on the route.")
         int stopOrder,
     StopSummaryResponse stop) {}

@@ -26,36 +26,39 @@ import org.springframework.web.bind.annotation.*;
 public class RouteController {
   private final RouteService routes;
 
-  @ApiGet("/routes/{id}")
-  public ResponseEntity<RouteDetailResponse> get(@PathVariable @Min(1) long id) {
+  @ApiGet(value = "/routes/{id}", description = "Returns the route including its stops in order.")
+  public ResponseEntity<RouteResponse> get(@PathVariable @Min(1) long id) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(routes.get(id));
   }
 
   @ApiPost("/routes")
-  public ResponseEntity<RouteDetailResponse> create(@Valid @RequestBody RouteInput input) {
+  public ResponseEntity<RouteResponse> create(@Valid @RequestBody RouteInput input) {
     var route = routes.create(input);
     return ResponseEntity.created(URI.create("/api/v1/routes/" + route.id())).body(route);
   }
 
   @ApiPut(
       value = "/routes/{id}",
-      description = "Replaces a route. A route with trips keeps its line, direction and stops.")
+      description =
+          "Replaces the data of an existing route. When the route already has trips, its stops and"
+              + " their order cannot change; the line and direction can.")
   @ApiResponse(
       responseCode = "409",
-      description = "The route has trips that would no longer fit it",
+      description = "The route has trips, so its stops cannot change",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ApiError.class)))
-  public RouteDetailResponse update(
-      @PathVariable @Min(1) long id, @Valid @RequestBody RouteInput input) {
+  public RouteResponse update(@PathVariable @Min(1) long id, @Valid @RequestBody RouteInput input) {
     return routes.update(id, input);
   }
 
-  @ApiDelete("/routes/{id}")
+  @ApiDelete(
+      value = "/routes/{id}",
+      description = "A route can be deleted only when it has no trips.")
   @ApiResponse(
       responseCode = "409",
-      description = "The route has trips and cannot be deleted",
+      description = "The route still has trips. Delete them first.",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,

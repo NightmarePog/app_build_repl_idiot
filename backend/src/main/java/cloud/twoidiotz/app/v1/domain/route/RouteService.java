@@ -2,13 +2,12 @@ package cloud.twoidiotz.app.v1.domain.route;
 
 import cloud.twoidiotz.app.shared.error.FieldError;
 import cloud.twoidiotz.app.shared.error.InvalidFieldException;
-import cloud.twoidiotz.app.v1.domain.line.LineRepository;
-import cloud.twoidiotz.app.v1.domain.route.RouteRepository.Route;
 import cloud.twoidiotz.app.v1.domain.station.StationModel;
 import cloud.twoidiotz.app.v1.domain.station.StationRepository;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,52 +20,42 @@ public class RouteService {
   private static final long NONE = 0;
 
   private final RouteRepository routes;
-  private final LineRepository lines;
   private final StationRepository stations;
 
   @Transactional(readOnly = true)
-  public RouteDetailResponse get(long id) {
+  public RouteResponse get(long id) {
     var route = routes.find(id).orElseThrow(() -> new RouteNotFoundException(id));
-    return new RouteDetailResponse(id, route.lineId(), route.direction(), routes.stops(id));
+    return new RouteResponse(id, route.lineId(), route.direction(), routes.stops(id));
   }
 
-  public RouteDetailResponse create(RouteInput input) {
+  public RouteResponse create(RouteInput input) {
     check(input, NONE);
     var id = routes.insert(input);
     routes.replaceStops(id, input.stopIds());
     return get(id);
   }
 
-  public RouteDetailResponse update(long id, RouteInput input) {
-    var route = routes.findLocked(id).orElseThrow(() -> new RouteNotFoundException(id));
+  public RouteResponse update(long id, RouteInput input) {
+    routes.findLocked(id).orElseThrow(() -> new RouteNotFoundException(id));
     check(input, id);
-    if (!same(route, input)) {
-      if (routes.hasTrips(id)) throw new RouteInUseException(id);
-      routes.update(id, input);
+    if (!routes.stops(id).stream().map(call -> call.stop().id()).toList().equals(input.stopIds())) {
+      if (routes.hasTrips(id)) throw RouteInUseException.onChange();
       routes.replaceStops(id, input.stopIds());
     }
+    routes.update(id, input);
     return get(id);
   }
 
   public void delete(long id) {
     routes.findLocked(id).orElseThrow(() -> new RouteNotFoundException(id));
-    if (routes.hasTrips(id)) throw new RouteInUseException(id);
+    if (routes.hasTrips(id)) throw RouteInUseException.onDelete();
     routes.delete(id);
-  }
-
-  private boolean same(Route route, RouteInput input) {
-    return route.lineId() == input.lineId()
-        && route.direction() == input.direction()
-        && routes.stops(route.id()).stream()
-            .map(call -> call.stop().id())
-            .toList()
-            .equals(input.stopIds());
   }
 
   private void check(RouteInput input, long id) {
     var wrong = new ArrayList<FieldError>();
-    if (!lines.existsById(input.lineId())) {
-      wrong.add(new FieldError("line_id", "Is not an existing line"));
+    if (!routes.lockLine(input.lineId())) {
+      wrong.add(new FieldError("line_id", "Line " + input.lineId() + " does not exist"));
     } else if (routes.taken(input, id)) {
       wrong.add(new FieldError("direction", "Is already used by another route of this line"));
     }
@@ -78,15 +67,15 @@ public class RouteService {
     var known =
         stations.findAllById(stopIds).stream().map(StationModel::getId).collect(Collectors.toSet());
     var seen = new HashSet<Long>();
-    var wrong = new ArrayList<FieldError>();
-    for (var index = 0; index < stopIds.size(); index++) {
-      var field = "stop_ids[" + index + "]";
-      if (!known.contains(stopIds.get(index))) {
-        wrong.add(new FieldError(field, "Is not an existing stop"));
-      } else if (!seen.add(stopIds.get(index))) {
-        wrong.add(new FieldError(field, "Is on the route more than once"));
-      }
-    }
-    return wrong;
+    return stopIds.stream()
+        .map(
+            id ->
+                !known.contains(id)
+                    ? "Stop " + id + " does not exist"
+                    : seen.add(id) ? null : "Stop " + id + " appears on the route more than once")
+        .filter(Objects::nonNull)
+        .distinct()
+        .map(message -> new FieldError("stop_ids", message))
+        .toList();
   }
 }

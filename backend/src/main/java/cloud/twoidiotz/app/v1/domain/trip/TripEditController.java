@@ -9,11 +9,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@ApiResource("Trip")
+@ApiResource(value = "Trip", invalidBody = HttpStatus.UNPROCESSABLE_CONTENT)
 @Tag(name = "Trips")
 @RequiredArgsConstructor
 public class TripEditController {

@@ -53,7 +53,9 @@ public class LineService {
 
   @Transactional
   public void delete(long id) {
-    lines.delete(find(id));
+    var line = lines.findLocked(id).orElseThrow(() -> new LineNotFoundException(id));
+    if (!line.getRoutes().isEmpty()) throw new LineInUseException(id);
+    lines.delete(line);
   }
 
   private LineModel find(long id) {
@@ -72,7 +74,7 @@ public class LineService {
         line.getId(), line.getNumber(), line.getName(), line.getType(), line.getColor());
   }
 
-  private static RouteResponse toRoute(RouteModel route) {
+  private static LineRouteResponse toRoute(RouteModel route) {
     // Deleting a stop removes its route_stop row, which leaves a gap (null) in the ordered list.
     var present = route.getStops().stream().filter(Objects::nonNull).toList();
     var stops =
@@ -80,10 +82,10 @@ public class LineService {
             .mapToObj(
                 index -> {
                   var stop = present.get(index);
-                  return new RouteStopResponse(stop.getId(), stop.getName(), index + 1);
+                  return new LineRouteStopResponse(stop.getId(), stop.getName(), index + 1);
                 })
             .toList();
     var headsign = present.isEmpty() ? route.getDirection().name() : present.getLast().getName();
-    return new RouteResponse(route.getId(), headsign, route.getDirection(), stops);
+    return new LineRouteResponse(route.getId(), headsign, route.getDirection(), stops);
   }
 }

@@ -315,11 +315,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ValidationError"
                 }
               }
             },
-            "description": "Invalid line ID or input data"
+            "description": "The request body is invalid. Nothing is saved."
           },
           "401": {
             "content": {
@@ -343,6 +343,7 @@
     },
     "/lines/{id}": {
       "delete": {
+        "description": "A line can be deleted only when it has no routes.",
         "operationId": "deleteLine",
         "parameters": [
           {
@@ -369,7 +370,7 @@
                 }
               }
             },
-            "description": "Invalid line ID or input data"
+            "description": "Invalid line ID"
           },
           "401": {
             "content": {
@@ -390,6 +391,16 @@
               }
             },
             "description": "Line not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The line still has routes. Delete them first."
           }
         },
         "security": [
@@ -435,7 +446,7 @@
                 }
               }
             },
-            "description": "Invalid line ID or input data"
+            "description": "Invalid line ID"
           },
           "404": {
             "content": {
@@ -452,7 +463,7 @@
         "tags": ["Lines"]
       },
       "put": {
-        "description": "Replaces the data of an existing line.",
+        "description": "Replaces the data of an existing line. Its routes stay unchanged.",
         "operationId": "updateLine",
         "parameters": [
           {
@@ -492,11 +503,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ValidationError"
                 }
               }
             },
-            "description": "Invalid line ID or input data"
+            "description": "The request body or the ID is invalid. Nothing is saved."
           },
           "401": {
             "content": {
@@ -601,11 +612,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RouteDetail"
+                  "$ref": "#/components/schemas/Route"
                 }
               }
             },
             "description": "Route created successfully"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "The request body is invalid. Nothing is saved."
           },
           "401": {
             "content": {
@@ -616,16 +637,6 @@
               }
             },
             "description": "Missing, invalid or expired access token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            },
-            "description": "The request body is invalid. Nothing is saved."
           }
         },
         "security": [
@@ -639,6 +650,7 @@
     },
     "/routes/{id}": {
       "delete": {
+        "description": "A route can be deleted only when it has no trips.",
         "operationId": "deleteRoute",
         "parameters": [
           {
@@ -695,7 +707,7 @@
                 }
               }
             },
-            "description": "The route has trips and cannot be deleted"
+            "description": "The route still has trips. Delete them first."
           }
         },
         "security": [
@@ -707,6 +719,7 @@
         "tags": ["Routes"]
       },
       "get": {
+        "description": "Returns the route including its stops in order.",
         "operationId": "getRoute",
         "parameters": [
           {
@@ -726,7 +739,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RouteDetail"
+                  "$ref": "#/components/schemas/Route"
                 }
               }
             },
@@ -757,7 +770,7 @@
         "tags": ["Routes"]
       },
       "put": {
-        "description": "Replaces a route. A route with trips keeps its line, direction and stops.",
+        "description": "Replaces the data of an existing route. When the route already has trips, its stops and their order cannot change; the line and direction can.",
         "operationId": "updateRoute",
         "parameters": [
           {
@@ -787,7 +800,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RouteDetail"
+                  "$ref": "#/components/schemas/Route"
                 }
               }
             },
@@ -797,11 +810,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ValidationError"
                 }
               }
             },
-            "description": "Invalid route ID"
+            "description": "The request body or the ID is invalid. Nothing is saved."
           },
           "401": {
             "content": {
@@ -831,17 +844,7 @@
                 }
               }
             },
-            "description": "The route has trips that would no longer fit it"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            },
-            "description": "The request body is invalid. Nothing is saved."
+            "description": "The route has trips, so its stops cannot change"
           }
         },
         "security": [
@@ -1172,7 +1175,7 @@
                 }
               }
             },
-            "description": "Invalid line ID or input data"
+            "description": "Invalid line ID"
           },
           "404": {
             "content": {
@@ -1910,7 +1913,7 @@
           "routes": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Route"
+              "$ref": "#/components/schemas/LineRoute"
             }
           },
           "type": {
@@ -1950,6 +1953,57 @@
           }
         },
         "required": ["color", "name", "number", "type"]
+      },
+      "LineRoute": {
+        "type": "object",
+        "properties": {
+          "bound": {
+            "type": "string",
+            "description": "Outbound leaves the line's first stop, inbound returns to it.",
+            "enum": ["outbound", "inbound"]
+          },
+          "direction": {
+            "type": "string",
+            "description": "Where the route heads, i.e. the name of its last stop.",
+            "example": "Notebook Quay",
+            "maxLength": 255
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 12
+          },
+          "stops": {
+            "type": "array",
+            "description": "Stops in travel order.",
+            "items": {
+              "$ref": "#/components/schemas/LineRouteStop"
+            }
+          }
+        },
+        "required": ["bound", "direction", "id", "stops"]
+      },
+      "LineRouteStop": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stop ID",
+            "example": 4
+          },
+          "name": {
+            "type": "string",
+            "example": "Byte Square"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1-based order on the route",
+            "example": 1
+          }
+        },
+        "required": ["id", "name", "position"]
       },
       "LoginInput": {
         "type": "object",
@@ -1992,51 +2046,6 @@
       "Route": {
         "type": "object",
         "properties": {
-          "bound": {
-            "type": "string",
-            "description": "Outbound leaves the line's first stop, inbound returns to it.",
-            "enum": ["outbound", "inbound"]
-          },
-          "direction": {
-            "type": "string",
-            "description": "Where the route heads, i.e. the name of its last stop.",
-            "example": "Notebook Quay",
-            "maxLength": 255
-          },
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "example": 12
-          },
-          "stops": {
-            "type": "array",
-            "description": "Stops in travel order.",
-            "items": {
-              "$ref": "#/components/schemas/RouteStop"
-            }
-          }
-        },
-        "required": ["bound", "direction", "id", "stops"]
-      },
-      "RouteCall": {
-        "type": "object",
-        "properties": {
-          "stop": {
-            "$ref": "#/components/schemas/StopSummary"
-          },
-          "stop_order": {
-            "type": "integer",
-            "format": "int32",
-            "description": "1-based position on the route.",
-            "example": 2,
-            "minimum": 1
-          }
-        },
-        "required": ["stop", "stop_order"]
-      },
-      "RouteDetail": {
-        "type": "object",
-        "properties": {
           "direction": {
             "type": "string",
             "enum": ["outbound", "inbound"]
@@ -2057,7 +2066,7 @@
             "type": "array",
             "description": "Stops in travel order.",
             "items": {
-              "$ref": "#/components/schemas/RouteCall"
+              "$ref": "#/components/schemas/RouteStop"
             }
           }
         },
@@ -2094,24 +2103,18 @@
       "RouteStop": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Stop ID",
-            "example": 4
+          "stop": {
+            "$ref": "#/components/schemas/StopSummary"
           },
-          "name": {
-            "type": "string",
-            "example": "Byte Square"
-          },
-          "position": {
+          "stop_order": {
             "type": "integer",
             "format": "int32",
-            "description": "1-based order on the route",
-            "example": 1
+            "description": "1-based position on the route.",
+            "example": 2,
+            "minimum": 1
           }
         },
-        "required": ["id", "name", "position"]
+        "required": ["stop", "stop_order"]
       },
       "Stop": {
         "type": "object",

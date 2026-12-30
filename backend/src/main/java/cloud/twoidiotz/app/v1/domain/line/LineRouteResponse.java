@@ -6,9 +6,9 @@ import java.util.List;
 
 @SnakeCase
 @Schema(
-    name = "Route",
+    name = "LineRoute",
     requiredProperties = {"id", "direction", "bound", "stops"})
-public record RouteResponse(
+public record LineRouteResponse(
     @Schema(example = "12") long id,
     @Schema(
             maxLength = 255,
@@ -17,4 +17,4 @@ public record RouteResponse(
         String direction,
     @Schema(description = "Outbound leaves the line's first stop, inbound returns to it.")
         RouteDirection bound,
-    @Schema(description = "Stops in travel order.") List<RouteStopResponse> stops) {}
+    @Schema(description = "Stops in travel order.") List<LineRouteStopResponse> stops) {}

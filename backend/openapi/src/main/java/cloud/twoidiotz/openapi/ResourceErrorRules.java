@@ -12,16 +12,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
 
 /**
- * CRUD convention: input can fail with 400, or a body with 422 where the controller answers it;
- * reading, updating or deleting an ID can fail with 404.
+ * CRUD convention: an ID can fail with 400, a body with the status its resource declares; reading,
+ * updating or deleting an ID can fail with 404.
  */
 final class ResourceErrorRules {
   private ResourceErrorRules() {}
-
-  static boolean acceptsInput(HandlerMethod handler) {
-    return Arrays.stream(handler.getMethodParameters())
-        .anyMatch(ResourceErrorRules::canRejectInput);
-  }
 
   static boolean acceptsBody(HandlerMethod handler) {
     return Arrays.stream(handler.getMethodParameters())

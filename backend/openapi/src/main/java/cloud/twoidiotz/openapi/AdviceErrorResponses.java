@@ -1,7 +1,6 @@
 package cloud.twoidiotz.openapi;
 
-import cloud.twoidiotz.app.shared.error.ApiError;
-import cloud.twoidiotz.app.shared.error.ValidationError;
+import cloud.twoidiotz.app.shared.error.ErrorBody;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -15,8 +14,6 @@ import org.springframework.web.method.ControllerAdviceBean;
 
 /** Reads status codes from advice methods that return a shared runtime error body. */
 record AdviceErrorResponses(ControllerAdviceBean advice, Set<Integer> statuses) {
-  private static final Set<Class<?>> BODIES = Set.of(ApiError.class, ValidationError.class);
-
   static List<AdviceErrorResponses> discover(ApplicationContext context) {
     return ControllerAdviceBean.findAnnotatedBeans(context).stream()
         .filter(advice -> advice.getBeanType() != null)
@@ -30,7 +27,7 @@ record AdviceErrorResponses(ControllerAdviceBean advice, Set<Integer> statuses) 
 
   private static Set<Integer> statuses(Class<?> adviceType) {
     return Arrays.stream(ReflectionUtils.getUniqueDeclaredMethods(adviceType))
-        .filter(method -> BODIES.contains(method.getReturnType()))
+        .filter(method -> ErrorBody.class.isAssignableFrom(method.getReturnType()))
         .filter(method -> AnnotatedElementUtils.hasAnnotation(method, ExceptionHandler.class))
         .map(method -> AnnotatedElementUtils.findMergedAnnotation(method, ResponseStatus.class))
         .filter(java.util.Objects::nonNull)

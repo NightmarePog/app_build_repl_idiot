@@ -14,4 +14,4 @@ public record LineDetailResponse(
     @Schema(maxLength = 255, example = "Campus Express") String name,
     @Schema(maxLength = 50, example = "bus") String type,
     @Schema(example = "#4F46E5") String color,
-    List<RouteResponse> routes) {}
+    List<LineRouteResponse> routes) {}

@@ -8,13 +8,13 @@ import java.util.List;
 
 @SnakeCase
 @Schema(
-    name = "RouteDetail",
+    name = "Route",
     requiredProperties = {"id", "line_id", "direction", "stops"})
-public record RouteDetailResponse(
+public record RouteResponse(
     @Schema(minimum = "1", example = "3") long id,
     @Schema(minimum = "1", example = "1") long lineId,
     RouteDirection direction,
     @ArraySchema(
             arraySchema = @Schema(description = "Stops in travel order."),
-            schema = @Schema(implementation = RouteCallResponse.class))
-        List<RouteCallResponse> stops) {}
+            schema = @Schema(implementation = RouteStopResponse.class))
+        List<RouteStopResponse> stops) {}

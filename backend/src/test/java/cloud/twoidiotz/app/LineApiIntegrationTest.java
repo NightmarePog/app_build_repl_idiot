@@ -104,15 +104,19 @@ class LineApiIntegrationTest {
             .asLong();
     try {
       assertNotEquals(first, second);
-      assertError(
-          400,
+      assertInvalid(
+          "id",
           request(
               "POST",
               "/lines",
               """
-              {"id":1,"number":"42","name":"Campus Express","type":"bus","color":"#4F46E5"}
+              {"id":1,"number":"44","name":"Campus Express","type":"bus","color":"#4F46E5"}
               """,
               true));
+      // Passengers tell lines apart by the number, in any case and with any spaces around it.
+      assertInvalid("number", request("POST", "/lines", INPUT.replace("42", " 42 "), true));
+      assertInvalid("number", request("PUT", "/lines/" + second, INPUT, true));
+      assertEquals(200, request("PUT", "/lines/" + first, INPUT, true).statusCode());
     } finally {
       lines.deleteAllById(List.of(first, second));
     }
@@ -141,18 +145,31 @@ class LineApiIntegrationTest {
             "{\"number\":\"42\",\"name\":\"N\",\"type\":\"bus\",\"color\":\"#4F46E5FF\"}",
             "{\"number\":42,\"name\":\"N\",\"type\":\"bus\",\"color\":\"#4F46E5\"}",
             "{\"number\":\"42\",\"name\":\"N\",\"type\":\"bus\",\"color\":\"#4F46E5\",\"extra\":1}")) {
-      assertError(400, request("POST", "/lines", input, true));
-      assertError(400, request("PUT", "/lines/1", input, true));
+      assertInvalid(null, request("POST", "/lines", input, true));
+      assertInvalid(null, request("PUT", "/lines/1", input, true));
     }
     assertEquals(count, lines.count());
+    assertInvalid("number", request("POST", "/lines", INPUT.replace("42", "4\\n2"), true));
+    assertInvalid("name", request("POST", "/lines", INPUT.replace("Campus Express", "  "), true));
+    assertInvalid("color", request("POST", "/lines", INPUT.replace("#4F46E5", "red"), true));
+    assertInvalid("type", request("POST", "/lines", INPUT.replace("\"bus\"", "null"), true));
     for (var id : List.of("0", "-1", "abc", "1.5")) {
       assertError(400, request("GET", "/lines/" + id, null, false));
-      assertError(400, request("PUT", "/lines/" + id, INPUT, true));
+      assertInvalid("id", request("PUT", "/lines/" + id, INPUT, true));
       assertError(400, request("DELETE", "/lines/" + id, null, true));
     }
     assertError(404, request("GET", "/lines/999999", null, false));
     assertError(404, request("PUT", "/lines/999999", INPUT, true));
     assertError(404, request("DELETE", "/lines/999999", null, true));
+  }
+
+  @Test
+  void lineWithRoutesStays() throws Exception {
+    var before = request("GET", "/lines/1", null, false).body();
+    var refused = request("DELETE", "/lines/1", null, true);
+    assertError(409, refused);
+    assertTrue(refused.body().contains("Line has routes, delete them first"));
+    assertEquals(before, request("GET", "/lines/1", null, false).body());
   }
 
   @Test
@@ -229,6 +246,16 @@ class LineApiIntegrationTest {
     var body = mapper.readTree(response.body());
     assertEquals(Set.of("error"), keys(body));
     assertFalse(body.get("error").asString().isEmpty());
+  }
+
+  /** Names the field, or any field for null. */
+  private void assertInvalid(String field, HttpResponse<String> response) throws Exception {
+    assertEquals(400, response.statusCode(), response.body());
+    var body = mapper.readTree(response.body());
+    assertEquals(Set.of("error", "details"), keys(body));
+    var fields = body.get("details").valueStream().map(d -> d.get("field").asString()).toList();
+    assertFalse(fields.isEmpty());
+    if (field != null) assertTrue(fields.contains(field), response.body());
   }
 
   private HttpResponse<String> request(String method, String path, String body, boolean admin)

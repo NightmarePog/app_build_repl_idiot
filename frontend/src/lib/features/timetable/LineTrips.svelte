@@ -7,7 +7,7 @@
   import LoadingState from '$lib/components/LoadingState.svelte';
   import PageState from '$lib/components/PageState.svelte';
   import { resolve } from '$app/paths';
-  import type { Route } from '$lib/api/generated';
+  import type { LineRoute } from '$lib/api/generated';
   import { clock } from './clock.svelte';
   import type { LineTimetable } from './line-timetable.svelte';
   import { hourGroups, nextDeparture, operatingNow } from './line-trips';
@@ -22,7 +22,7 @@
     stopId = $bindable(null)
   }: {
     timetable: LineTimetable;
-    route: Route;
+    route: LineRoute;
     lineNumber: string;
     lineColor: string;
     /** Boarding stop, shared with the route diagram so it can highlight it. */

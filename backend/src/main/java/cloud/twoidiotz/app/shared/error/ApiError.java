@@ -6,4 +6,4 @@ import io.swagger.v3.oas.annotations.media.Schema;
     name = "Error",
     additionalProperties = Schema.AdditionalPropertiesValue.FALSE,
     requiredProperties = {"error"})
-public record ApiError(@Schema(example = "Stop not found") String error) {}
+public record ApiError(@Schema(example = "Stop not found") String error) implements ErrorBody {}

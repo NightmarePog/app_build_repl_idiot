@@ -34,12 +34,12 @@ class RouteRepository {
     return find("SELECT id, line_id, direction FROM route WHERE id = :routeId FOR UPDATE", id);
   }
 
-  List<RouteCallResponse> stops(long id) {
+  List<RouteStopResponse> stops(long id) {
     return jdbc.query(
         STOPS,
         route(id),
         (row, index) ->
-            new RouteCallResponse(
+            new RouteStopResponse(
                 row.getInt("stop_order"),
                 new StopSummaryResponse(
                     row.getLong("id"),
@@ -53,6 +53,15 @@ class RouteRepository {
             "SELECT EXISTS (SELECT 1 FROM trip WHERE route_id = :routeId)",
             route(id),
             Boolean.class));
+  }
+
+  /** Holds the line until commit, so it cannot be deleted or get the same route twice. */
+  boolean lockLine(long lineId) {
+    return !jdbc.queryForList(
+            "SELECT id FROM line WHERE id = :lineId FOR UPDATE",
+            new MapSqlParameterSource("lineId", lineId),
+            Long.class)
+        .isEmpty();
   }
 
   /** Whether another route already runs on the line in this direction. */

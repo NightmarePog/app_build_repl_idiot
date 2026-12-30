@@ -20,7 +20,7 @@ public class RouteExceptionHandler {
 
   @ExceptionHandler(RouteInUseException.class)
   @ResponseStatus(HttpStatus.CONFLICT)
-  public ApiError inUse() {
-    return new ApiError("Route has trips");
+  public ApiError inUse(RouteInUseException exception) {
+    return new ApiError(exception.getMessage());
   }
 }

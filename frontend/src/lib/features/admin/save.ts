@@ -59,6 +59,7 @@ export async function save<T, Conflict = unknown>(
       return { kind: 'missing' };
     case 409:
       return { kind: 'conflict', body: error as Conflict };
+    case 400:
     case 422:
       return { kind: 'invalid', problems: problemsOf(error) };
     default:

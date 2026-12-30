@@ -136,6 +136,8 @@ export const createLine = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Delete a line
+ *
+ * A line can be deleted only when it has no routes.
  */
 export const deleteLine = <ThrowOnError extends boolean = false>(options: Options<DeleteLineData, ThrowOnError>): RequestResult<DeleteLineResponses, DeleteLineErrors, ThrowOnError> => (options.client ?? client).delete<DeleteLineResponses, DeleteLineErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
@@ -168,7 +170,7 @@ export const getLine = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Update a line
  *
- * Replaces the data of an existing line.
+ * Replaces the data of an existing line. Its routes stay unchanged.
  */
 export const updateLine = <ThrowOnError extends boolean = false>(options: Options<UpdateLineData, ThrowOnError>): RequestResult<UpdateLineResponses, UpdateLineErrors, ThrowOnError> => (options.client ?? client).put<UpdateLineResponses, UpdateLineErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
@@ -223,6 +225,8 @@ export const createRoute = <ThrowOnError extends boolean = false>(options: Optio
 
 /**
  * Delete a route
+ *
+ * A route can be deleted only when it has no trips.
  */
 export const deleteRoute = <ThrowOnError extends boolean = false>(options: Options<DeleteRouteData, ThrowOnError>): RequestResult<DeleteRouteResponses, DeleteRouteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRouteResponses, DeleteRouteErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
@@ -238,6 +242,8 @@ export const deleteRoute = <ThrowOnError extends boolean = false>(options: Optio
 
 /**
  * Get route detail
+ *
+ * Returns the route including its stops in order.
  */
 export const getRoute = <ThrowOnError extends boolean = false>(options: Options<GetRouteData, ThrowOnError>): RequestResult<GetRouteResponses, GetRouteErrors, ThrowOnError> => (options.client ?? client).get<GetRouteResponses, GetRouteErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
@@ -253,7 +259,7 @@ export const getRoute = <ThrowOnError extends boolean = false>(options: Options<
 /**
  * Update a route
  *
- * Replaces a route. A route with trips keeps its line, direction and stops.
+ * Replaces the data of an existing route. When the route already has trips, its stops and their order cannot change; the line and direction can.
  */
 export const updateRoute = <ThrowOnError extends boolean = false>(options: Options<UpdateRouteData, ThrowOnError>): RequestResult<UpdateRouteResponses, UpdateRouteErrors, ThrowOnError> => (options.client ?? client).put<UpdateRouteResponses, UpdateRouteErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

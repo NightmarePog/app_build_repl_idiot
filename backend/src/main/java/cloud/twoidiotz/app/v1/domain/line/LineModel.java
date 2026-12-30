@@ -17,7 +17,7 @@ public class LineModel {
   private String type;
   private String color;
 
-  @OneToMany(mappedBy = "line", cascade = CascadeType.ALL, orphanRemoval = true)
+  @OneToMany(mappedBy = "line")
   @OrderBy("direction")
   private List<RouteModel> routes = new ArrayList<>();
 }

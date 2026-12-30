@@ -18,6 +18,7 @@ import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.method.HandlerMethod;
 
 /** Documents applicable runtime advice errors using the shared CRUD conventions. */
@@ -37,10 +38,11 @@ public class OpenApiErrorConfiguration {
     return (operation, handler) -> {
       ResourceNames.resource(handler)
           .ifPresent(
-              ignored -> {
+              resource -> {
+                // First, so that it describes a 400 that an invalid ID shares with the body.
+                addInvalidBodyResponse(operation, handler, advice, resource.invalidBody());
                 addBadRequestResponse(operation, handler, advice);
                 addNotFoundResponse(operation, handler, advice);
-                addInvalidBodyResponse(operation, handler, advice);
               });
       return operation;
     };
@@ -48,33 +50,34 @@ public class OpenApiErrorConfiguration {
 
   private static void addBadRequestResponse(
       Operation operation, HandlerMethod handler, List<AdviceErrorResponses> advice) {
-    // Where an invalid body answers 422, only the ID is left to answer 400.
-    var bodyApart = supports(advice, handler, 422);
     Optional.of(handler)
-        .filter(
-            bodyApart ? ResourceErrorRules::acceptsPathOrQuery : ResourceErrorRules::acceptsInput)
+        .filter(ResourceErrorRules::acceptsPathOrQuery)
         .filter(value -> supports(advice, value, 400))
         .map(
             value ->
                 "Invalid " + ResourceNames.singular(value, "").toLowerCase(Locale.ROOT) + " ID")
-        .map(description -> bodyApart ? description : description + " or input data")
         .ifPresent(description -> addErrorResponse(operation, "400", description));
   }
 
   private static void addInvalidBodyResponse(
-      Operation operation, HandlerMethod handler, List<AdviceErrorResponses> advice) {
+      Operation operation,
+      HandlerMethod handler,
+      List<AdviceErrorResponses> advice,
+      HttpStatus status) {
     Optional.of(handler)
         .filter(ResourceErrorRules::acceptsBody)
-        .filter(value -> supports(advice, value, 422))
+        .filter(value -> supports(advice, value, 400))
+        .map(
+            value ->
+                status == HttpStatus.BAD_REQUEST && ResourceErrorRules.acceptsPathOrQuery(value)
+                    ? "The request body or the ID is invalid. Nothing is saved."
+                    : "The request body is invalid. Nothing is saved.")
         .ifPresent(
-            ignored ->
+            description ->
                 responses(operation)
                     .computeIfAbsent(
-                        "422",
-                        status ->
-                            response(
-                                "The request body is invalid. Nothing is saved.",
-                                "ValidationError")));
+                        String.valueOf(status.value()),
+                        ignored -> response(description, "ValidationError")));
   }
 
   private static void addNotFoundResponse(

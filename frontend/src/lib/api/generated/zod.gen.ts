@@ -30,6 +30,28 @@ export const zLineInput = z.object({
     type: z.string().min(0).max(50)
 }).strict();
 
+export const zLineRouteStop = z.object({
+    id: z.int(),
+    name: z.string(),
+    position: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zLineRoute = z.object({
+    bound: z.enum(['outbound', 'inbound']),
+    direction: z.string().max(255),
+    id: z.int(),
+    stops: z.array(zLineRouteStop)
+});
+
+export const zLineDetail = z.object({
+    color: z.string(),
+    id: z.int().readonly(),
+    name: z.string().max(255),
+    number: z.string().max(20),
+    routes: z.array(zLineRoute),
+    type: z.string().max(50)
+});
+
 export const zLoginInput = z.object({
     password: z.string().min(1),
     username: z.string().min(1)
@@ -46,28 +68,6 @@ export const zRouteInput = z.object({
     line_id: z.int().gte(1),
     stop_ids: z.array(z.int().gte(1)).min(2).max(2147483647)
 }).strict();
-
-export const zRouteStop = z.object({
-    id: z.int(),
-    name: z.string(),
-    position: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
-});
-
-export const zRoute = z.object({
-    bound: z.enum(['outbound', 'inbound']),
-    direction: z.string().max(255),
-    id: z.int(),
-    stops: z.array(zRouteStop)
-});
-
-export const zLineDetail = z.object({
-    color: z.string(),
-    id: z.int().readonly(),
-    name: z.string().max(255),
-    number: z.string().max(20),
-    routes: z.array(zRoute),
-    type: z.string().max(50)
-});
 
 export const zStop = z.object({
     has_bench: z.boolean(),
@@ -171,16 +171,16 @@ export const zDeparture = z.object({
     trip_id: z.int().gte(1)
 });
 
-export const zRouteCall = z.object({
+export const zRouteStop = z.object({
     stop: zStopSummary,
     stop_order: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
-export const zRouteDetail = z.object({
+export const zRoute = z.object({
     direction: z.enum(['outbound', 'inbound']),
     id: z.int().gte(1),
     line_id: z.int().gte(1),
-    stops: z.array(zRouteCall)
+    stops: z.array(zRouteStop)
 });
 
 export const zStopTimeInput = z.object({
@@ -313,7 +313,7 @@ export const zLineDetailWritable = z.object({
     color: z.string(),
     name: z.string().max(255),
     number: z.string().max(20),
-    routes: z.array(zRoute),
+    routes: z.array(zLineRoute),
     type: z.string().max(50)
 });
 
@@ -449,7 +449,7 @@ export const zCreateRouteBody = zRouteInput;
 /**
  * Route created successfully
  */
-export const zCreateRouteResponse = zRouteDetail;
+export const zCreateRouteResponse = zRoute;
 
 export const zDeleteRoutePath = z.object({
     id: z.int().gte(1)
@@ -467,7 +467,7 @@ export const zGetRoutePath = z.object({
 /**
  * Route detail
  */
-export const zGetRouteResponse = zRouteDetail;
+export const zGetRouteResponse = zRoute;
 
 export const zUpdateRouteBody = zRouteInput;
 
@@ -478,7 +478,7 @@ export const zUpdateRoutePath = z.object({
 /**
  * Route updated successfully
  */
-export const zUpdateRouteResponse = zRouteDetail;
+export const zUpdateRouteResponse = zRoute;
 
 /**
  * List of stops

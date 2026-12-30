@@ -15,12 +15,13 @@ import java.net.URI;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@ApiResource("Stop")
+@ApiResource(value = "Stop", invalidBody = HttpStatus.UNPROCESSABLE_CONTENT)
 @Tag(name = "Stops", description = "Stop management")
 @RequiredArgsConstructor
 public class StationController {

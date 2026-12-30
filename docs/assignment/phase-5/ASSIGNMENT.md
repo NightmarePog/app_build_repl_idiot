@@ -1,6 +1,6 @@
 # Phase 5: Administration (Tour de App assignment, verbatim)
 
-Attachments: `phase-5-auth.openapi.yaml`, `phase-5-stops.openapi.yaml` (binding contracts). The other tasks of this phase unlock after these.
+Attachments: `phase-5-auth.openapi.yaml`, `phase-5-stops.openapi.yaml`, `phase-5-lines-routes.openapi.yaml` (binding contracts). The other tasks of this phase unlock after these.
 
 ## Administrator Account (task-44)
 
@@ -88,3 +88,35 @@ In the admin panel, allow users to create a new stop, edit an existing one, and 
 - Display any errors returned by the API next to the form so that the administrator knows what to correct.
 - Deletion must be confirmed by the administrator. If the API rejects the deletion because the stop is located on a route, explain why and on which lines the stop is located.
 - After saving or deleting, the change must be reflected in both the list and the stop details for passengers.
+
+## Route Management (task-51)
+
+“A new bus route on the edge of campus. Who will ride it, and from where?”
+
+Extend the REST API so that the administrator can manage bus lines and their routes:
+
+- `POST / PUT / DELETE /api/v1/lines` creates, updates, and deletes a bus line, following the format from Phase 3, but now with new security measures,
+- `POST /api/v1/routes` creates a route: line, direction (outbound / inbound), and a list of stops in order,
+- `PUT /api/v1/routes/{id}` updates a route,
+- `DELETE /api/v1/routes/{id}` deletes a route,
+- `GET /api/v1/routes/{id}` returns a route, including its stops in order.
+Rules:
+
+- A route belongs to exactly one existing line, and all of its stops must exist.
+- A single stop may appear on a route at most once.
+- If a route already has connections, its stops or their order cannot be changed. Return a `409 Conflict`. Otherwise, the timetables for the connections would no longer match the route.
+- A route that has services cannot be deleted (`409 Conflict`). You must first delete its services.
+- A line that has routes cannot be deleted (`409 Conflict`). You must first delete its routes.
+- A successful deletion returns `204 No Content`. A nonexistent line or route returns `404 Not Found`.
+
+## Route Management (task-46, frontend)
+
+“A bus route is more than just a color and a number. It’s a journey that someone takes every day.”
+
+In the admin panel, allow users to create, edit, and delete a route and its trips.
+
+- For a route, you can edit the number, name, type, and color.
+- For each trip, you can select the direction and set the order of stops from the existing stops.
+- If a trip already has connections, you cannot change its stops or their order. The administrator must see this in advance, not after the form is submitted. Explain to them that they must first delete the route’s connections.
+- The administrator must confirm the deletion of both the line and the route.
+- If the API rejects the deletion (the route has connections, the line has routes), explain to the administrator why and what they must do first.
