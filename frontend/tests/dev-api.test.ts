@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { adminApiKey } from '../dev/api';
-import { zStop, zTeamResponse } from '../src/lib/api/generated/zod.gen';
+import { zLoginResponse, zStop, zTeamResponse } from '../src/lib/api/generated/zod.gen';
 
 // Mutations below need the admin key; reads ignore the header exactly like the backend.
 test.use({ extraHTTPHeaders: { Authorization: `Bearer ${adminApiKey}` } });
@@ -138,5 +138,28 @@ test('dev API returns contract errors for invalid input and IDs', async ({ reque
     }
   } finally {
     await request.delete(path);
+  }
+});
+
+test('dev API logs the administrator in and out like the backend', async ({ playwright }) => {
+  const api = await playwright.request.newContext({
+    baseURL: test.info().project.use.baseURL,
+    extraHTTPHeaders: {}
+  });
+  try {
+    const login = (data: unknown) => api.post('/api/v1/auth/login', { data });
+    expect((await login({ username: 'admin' })).status()).toBe(400);
+    expect((await login({ username: 'admin', password: 'wrong' })).status()).toBe(401);
+    const response = await login({ username: 'admin', password: 'Th1nk_D1ff3r3nt_Ac4d3my' });
+    const { token } = zLoginResponse.parse(await response.json());
+    const headers = { Authorization: `Bearer ${token}` };
+    expect(await (await api.get('/api/v1/auth/me', { headers })).json()).toEqual({
+      id: 1,
+      username: 'admin'
+    });
+    expect((await api.post('/api/v1/auth/logout', { headers })).status()).toBe(204);
+    expect((await api.get('/api/v1/auth/me', { headers })).status()).toBe(401);
+  } finally {
+    await api.dispose();
   }
 });

@@ -1,0 +1,46 @@
+import {
+  getLine,
+  getLines,
+  getStops,
+  listLineTrips,
+  type LineDetail,
+  type Stop,
+  type TripSummary
+} from '$lib/api/generated';
+import { unwrap } from '$lib/api/resource.svelte';
+import { minutesOf } from '$lib/features/timetable/time';
+
+/** Fresh data for the administration; the passenger pages keep their own shared copies. */
+export function fetchStops(signal: AbortSignal): Promise<Stop[]> {
+  return unwrap(getStops({ signal }));
+}
+
+export async function fetchLines(signal: AbortSignal): Promise<LineDetail[]> {
+  const lines = await unwrap(getLines({ signal }));
+  return Promise.all(lines.map(({ id }) => unwrap(getLine({ path: { id }, signal }))));
+}
+
+/** Every trip of every line, in the order they leave. */
+export async function fetchTrips(signal: AbortSignal): Promise<TripSummary[]> {
+  const lines = await unwrap(getLines({ signal }));
+  const trips = await Promise.all(
+    lines.map(({ id }) => unwrap(listLineTrips({ path: { lineId: id }, signal })))
+  );
+  const start = (trip: TripSummary) => minutesOf(trip.departure_time, trip.departure_day_offset);
+  return trips.flat().sort((a, b) => start(a) - start(b) || a.id - b.id);
+}
+
+export type StopWithLines = Stop & { lines: LineDetail[] };
+
+export function withLines(stops: Stop[], lines: LineDetail[]): StopWithLines[] {
+  return stops.map((stop) => ({
+    ...stop,
+    lines: lines.filter((line) =>
+      line.routes.some((route) => route.stops.some(({ id }) => id === stop.id))
+    )
+  }));
+}
+
+export async function fetchStopsWithLines(signal: AbortSignal): Promise<StopWithLines[]> {
+  return withLines(...(await Promise.all([fetchStops(signal), fetchLines(signal)])));
+}

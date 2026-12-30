@@ -179,6 +179,23 @@ export type LineInput = {
     type: string;
 };
 
+export type LoginInput = {
+    password: string;
+    username: string;
+};
+
+export type LoginResponse = {
+    /**
+     * Number of seconds until the token expires.
+     */
+    expires_in: number;
+    /**
+     * Access token for the `Authorization` header.
+     */
+    token: string;
+    token_type: 'Bearer';
+};
+
 export type Route = {
     /**
      * Outbound leaves the line's first stop, inbound returns to it.
@@ -309,6 +326,14 @@ export type TripSummary = {
      * ID of the route the trip follows, as listed in the line's routes.
      */
     route_id: number;
+};
+
+/**
+ * Never contains the password or its hash.
+ */
+export type User = {
+    id: number;
+    username: string;
 };
 
 /**
@@ -517,6 +542,85 @@ export type TripSummaryWritable = {
      */
     route_id: number;
 };
+
+export type LoginData = {
+    body: LoginInput;
+    path?: never;
+    query?: never;
+    url: '/auth/login';
+};
+
+export type LoginErrors = {
+    /**
+     * Missing or malformed username or password
+     */
+    400: Error;
+    /**
+     * Wrong username or password. The response is identical in both cases, so it does not reveal which one was wrong.
+     */
+    401: Error;
+};
+
+export type LoginError = LoginErrors[keyof LoginErrors];
+
+export type LoginResponses = {
+    /**
+     * Login successful
+     */
+    200: LoginResponse;
+};
+
+export type LoginResponse2 = LoginResponses[keyof LoginResponses];
+
+export type LogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/logout';
+};
+
+export type LogoutErrors = {
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+};
+
+export type LogoutError = LogoutErrors[keyof LogoutErrors];
+
+export type LogoutResponses = {
+    /**
+     * Logged out
+     */
+    204: void;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/me';
+};
+
+export type GetMeErrors = {
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+};
+
+export type GetMeError = GetMeErrors[keyof GetMeErrors];
+
+export type GetMeResponses = {
+    /**
+     * OK
+     */
+    200: User;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
 
 export type SearchConnectionsData = {
     body?: never;

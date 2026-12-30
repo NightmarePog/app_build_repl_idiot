@@ -17,6 +17,7 @@ Based on PID/IDOS line timetables, SBB and DB Navigator trip views, and TfL/City
 - **Linka**: one "Směr jízdy" switch controls the whole page. Trasa and Jízdní řád sit side by side at 1024px and wider, and stack on phones.
 - **Zastávka**: title and photo, then the "Odjezdy" board (it does not repeat the name; "Nyní" clock), then equipment and lines.
 - **Spoj**: the "Stav spoje" board card says in words what the bus is doing now (stands / runs between / leaves in / done), with a progress bar from boarding stop to the terminus. The timeline lists the times, so the card does not repeat them as flaps. The "Dál z konečné" section is shown only when there is somewhere to continue.
+- **Administrace** (`/admin`): the paper card with the brand band, never a board. Section navigation, the account and logout stay in one column beside the content (above it on phones). Every section is an `AdminList`: search, count, table; the record's name links to its passenger page.
 
 ## Tokens (app.css)
 - Type: `--fs-*` only. Weights: `--weight-regular`, `--weight-semibold`, `--weight-strong`, `--font-display-weight`.

@@ -1,4 +1,13 @@
-import { BusFront, FileText, Mail, MapPin, Navigation, Route, TicketCheck } from '@lucide/svelte';
+import {
+  BusFront,
+  FileText,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  Navigation,
+  Route,
+  TicketCheck
+} from '@lucide/svelte';
 
 /**
  * The fixed set of page types. Each has one word, one icon and one accent colour,
@@ -12,7 +21,8 @@ export const PAGE_KINDS = {
   trip: { label: 'Spoj', icon: TicketCheck, color: 'var(--kind-trip)' },
   connection: { label: 'Spojení', icon: Navigation, color: 'var(--kind-connection)' },
   contact: { label: 'Kontakt', icon: Mail, color: 'var(--muted-foreground)' },
-  terms: { label: 'Podmínky', icon: FileText, color: 'var(--muted-foreground)' }
+  terms: { label: 'Podmínky', icon: FileText, color: 'var(--muted-foreground)' },
+  admin: { label: 'Administrace', icon: LockKeyhole, color: 'var(--primary)' }
 } as const;
 
 export type PageKind = (typeof PAGE_KINDS)[keyof typeof PAGE_KINDS];

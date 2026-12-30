@@ -1,34 +1,49 @@
 import { fakerCS_CZ as faker } from '@faker-js/faker';
+import { randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import type { Stop } from '../src/lib/api/generated/types.gen';
-import { zStopInput } from '../src/lib/api/generated/zod.gen';
+import { zLoginInput, zStopInput } from '../src/lib/api/generated/zod.gen';
 
 function json(response: ServerResponse, status: number, body?: unknown) {
   response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   response.end(body === undefined ? undefined : JSON.stringify(body));
 }
 
-async function input(request: IncomingMessage) {
-  let body = '';
+async function body(request: IncomingMessage): Promise<unknown> {
+  let text = '';
   for await (const chunk of request) {
-    body += chunk;
-    if (body.length > 16_384) throw new Error('Request too large');
+    text += chunk;
+    if (text.length > 16_384) throw new Error('Request too large');
   }
-  return zStopInput.parse(JSON.parse(body));
+  return JSON.parse(text);
 }
 
-/** Mirrors the backend: mutations need this key, reads stay public. */
+async function input(request: IncomingMessage) {
+  return zStopInput.parse(await body(request));
+}
+
+/** The administrator account the backend seeds, and the logins made since the server started. */
+const admin = { username: 'admin', password: 'Th1nk_D1ff3r3nt_Ac4d3my' };
+const tokens = new Set<string>();
+
+function bearer(request: IncomingMessage) {
+  const [scheme, token, ...rest] = (request.headers.authorization ?? '').trim().split(/\s+/);
+  return scheme?.toLowerCase() === 'bearer' && rest.length === 0 ? token : undefined;
+}
+
+/** Mirrors the backend: mutations need this key or a login token, reads stay public. */
 export const adminApiKey = 'Kyqc49jIM+5+D0Sed8ZQ671gxkd7W/bBTWjDtZ0Zrgk=';
 
-function authorized(request: IncomingMessage) {
+function authorized(request: IncomingMessage, path: string) {
   if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') {
     return true;
   }
-  const [scheme, token, ...rest] = (request.headers.authorization ?? '').trim().split(/\s+/);
-  return scheme?.toLowerCase() === 'bearer' && token === adminApiKey && rest.length === 0;
+  if (path === '/api/v1/auth/login') return true;
+  const token = bearer(request);
+  return token !== undefined && (token === adminApiKey || tokens.has(token));
 }
 
 /** A development-only API: no Spring process, database, or external image service. */
@@ -90,7 +105,7 @@ export function devApi(): Plugin {
         });
 
         void (async () => {
-          if (!authorized(request)) {
+          if (!authorized(request, path)) {
             response.setHeader('WWW-Authenticate', 'Bearer');
             return json(response, 401, { error: 'Unauthorized' });
           }
@@ -105,6 +120,24 @@ export function devApi(): Plugin {
             if (path === '/api/v1/health') return json(response, 200, { status: 'ok' });
             if (path === '/api/v1/team') return json(response, 200, team);
             if (path === '/api/v1/stops') return json(response, 200, stops.map(publicStop));
+          }
+          if (path === '/api/v1/auth/login' && request.method === 'POST') {
+            const data = zLoginInput.safeParse(await body(request).catch(() => null)).data;
+            if (!data)
+              return json(response, 400, { error: 'Missing or malformed username or password' });
+            if (data.username !== admin.username || data.password !== admin.password)
+              return json(response, 401, { error: 'Invalid username or password' });
+            const token = randomBytes(32).toString('base64url');
+            tokens.add(token);
+            return json(response, 200, { token, token_type: 'Bearer', expires_in: 28_800 });
+          }
+          if (path === '/api/v1/auth/me' || path === '/api/v1/auth/logout') {
+            const token = bearer(request);
+            if (!token || !tokens.has(token)) return json(response, 401, { error: 'Unauthorized' });
+            if (request.method === 'GET')
+              return json(response, 200, { id: 1, username: admin.username });
+            tokens.delete(token);
+            return json(response, 204);
           }
           if (path === '/api/v1/stops' && request.method === 'POST') {
             try {

@@ -63,3 +63,8 @@ const DETAIL = /^\/(?:stops|lines|trips)\/[^/]+\/?$/;
 export function isDetailView(pathname: string | undefined) {
   return pathname !== undefined && DETAIL.test(pathname);
 }
+
+/** The administration (and its login) uses the full width of the header for tables. */
+export function isAdminView(pathname: string | undefined) {
+  return pathname !== undefined && /^\/admin(?:\/|$)/.test(pathname);
+}

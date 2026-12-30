@@ -3,7 +3,7 @@
   import { onNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { isMapView } from '$lib/links';
+  import { isAdminView, isMapView } from '$lib/links';
   import { Moon, Search, Sun } from '@lucide/svelte';
   import { Button } from '$lib/ui/button';
   import { prefersReducedMotion } from '$lib/motion';
@@ -212,7 +212,8 @@
     tabindex="-1"
     class={cn(
       'w-full flex-1 outline-none',
-      !fullBleed && 'mx-auto max-w-[48rem] px-5 pt-8 pb-16 sm:px-8 sm:py-10'
+      !fullBleed && 'mx-auto max-w-[48rem] px-5 pt-8 pb-16 sm:px-8 sm:py-10',
+      isAdminView(page.url.pathname) && 'max-w-[85rem]'
     )}
   >
     {@render children()}

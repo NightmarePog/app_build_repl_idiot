@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateLineData, CreateLineErrors, CreateLineResponses, CreateStopData, CreateStopErrors, CreateStopResponses, DeleteLineData, DeleteLineErrors, DeleteLineResponses, DeleteStopData, DeleteStopErrors, DeleteStopResponses, GetHealthData, GetHealthResponses, GetLineData, GetLineErrors, GetLineResponses, GetLinesData, GetLinesResponses, GetStopData, GetStopErrors, GetStopLinesData, GetStopLinesErrors, GetStopLinesResponses, GetStopResponses, GetStopsData, GetStopsResponses, GetTeamData, GetTeamResponses, GetTripData, GetTripErrors, GetTripResponses, ListLineTripsData, ListLineTripsErrors, ListLineTripsResponses, ListStopDeparturesData, ListStopDeparturesErrors, ListStopDeparturesResponses, SearchConnectionsData, SearchConnectionsErrors, SearchConnectionsResponses, UpdateLineData, UpdateLineErrors, UpdateLineResponses, UpdateStopData, UpdateStopErrors, UpdateStopResponses } from './types.gen';
-import { zCreateLineBody, zCreateLineResponse, zCreateStopBody, zCreateStopResponse, zDeleteLinePath, zDeleteLineResponse, zDeleteStopPath, zDeleteStopResponse, zGetHealthResponse, zGetLinePath, zGetLineResponse, zGetLinesResponse, zGetStopLinesPath, zGetStopLinesResponse, zGetStopPath, zGetStopResponse, zGetStopsResponse, zGetTeamResponse, zGetTripPath, zGetTripResponse, zListLineTripsPath, zListLineTripsResponse, zListStopDeparturesPath, zListStopDeparturesResponse, zSearchConnectionsQuery, zSearchConnectionsResponse, zUpdateLineBody, zUpdateLinePath, zUpdateLineResponse, zUpdateStopBody, zUpdateStopPath, zUpdateStopResponse } from './zod.gen';
+import type { CreateLineData, CreateLineErrors, CreateLineResponses, CreateStopData, CreateStopErrors, CreateStopResponses, DeleteLineData, DeleteLineErrors, DeleteLineResponses, DeleteStopData, DeleteStopErrors, DeleteStopResponses, GetHealthData, GetHealthResponses, GetLineData, GetLineErrors, GetLineResponses, GetLinesData, GetLinesResponses, GetMeData, GetMeErrors, GetMeResponses, GetStopData, GetStopErrors, GetStopLinesData, GetStopLinesErrors, GetStopLinesResponses, GetStopResponses, GetStopsData, GetStopsResponses, GetTeamData, GetTeamResponses, GetTripData, GetTripErrors, GetTripResponses, ListLineTripsData, ListLineTripsErrors, ListLineTripsResponses, ListStopDeparturesData, ListStopDeparturesErrors, ListStopDeparturesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, SearchConnectionsData, SearchConnectionsErrors, SearchConnectionsResponses, UpdateLineData, UpdateLineErrors, UpdateLineResponses, UpdateStopData, UpdateStopErrors, UpdateStopResponses } from './types.gen';
+import { zCreateLineBody, zCreateLineResponse, zCreateStopBody, zCreateStopResponse, zDeleteLinePath, zDeleteLineResponse, zDeleteStopPath, zDeleteStopResponse, zGetHealthResponse, zGetLinePath, zGetLineResponse, zGetLinesResponse, zGetMeResponse, zGetStopLinesPath, zGetStopLinesResponse, zGetStopPath, zGetStopResponse, zGetStopsResponse, zGetTeamResponse, zGetTripPath, zGetTripResponse, zListLineTripsPath, zListLineTripsResponse, zListStopDeparturesPath, zListStopDeparturesResponse, zLoginBody, zLoginResponse2, zLogoutResponse, zSearchConnectionsQuery, zSearchConnectionsResponse, zUpdateLineBody, zUpdateLinePath, zUpdateLineResponse, zUpdateStopBody, zUpdateStopPath, zUpdateStopResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -20,6 +20,56 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Log in as administrator
+ */
+export const login = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, LoginErrors, ThrowOnError> => (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zLoginBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zLoginResponse2.parseAsync(data),
+    url: '/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Log out
+ *
+ * Invalidates the access token the request was sent with.
+ */
+export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zLogoutResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/logout',
+    ...options
+});
+
+/**
+ * Get the logged-in user
+ */
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetMeResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/auth/me',
+    ...options
+});
 
 /**
  * Search connections between two stops

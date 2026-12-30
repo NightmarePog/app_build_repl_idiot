@@ -25,6 +25,17 @@ export const zLineInput = z.object({
     type: z.string().min(0).max(50)
 }).strict();
 
+export const zLoginInput = z.object({
+    password: z.string().min(1),
+    username: z.string().min(1)
+});
+
+export const zLoginResponse = z.object({
+    expires_in: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    token: z.string().min(1),
+    token_type: z.enum(['Bearer'])
+});
+
 export const zRouteStop = z.object({
     id: z.int(),
     name: z.string(),
@@ -174,6 +185,14 @@ export const zTripSummary = z.object({
     route_id: z.int().gte(1)
 });
 
+/**
+ * Never contains the password or its hash.
+ */
+export const zUser = z.object({
+    id: z.int().gte(1),
+    username: z.string()
+});
+
 export const zLineWritable = z.object({
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
     name: z.string().max(255),
@@ -275,6 +294,23 @@ export const zTripSummaryWritable = z.object({
     origin: zStopSummary,
     route_id: z.int().gte(1)
 });
+
+export const zLoginBody = zLoginInput;
+
+/**
+ * Login successful
+ */
+export const zLoginResponse2 = zLoginResponse;
+
+/**
+ * Logged out
+ */
+export const zLogoutResponse = z.void();
+
+/**
+ * OK
+ */
+export const zGetMeResponse = zUser;
 
 export const zSearchConnectionsQuery = z.object({
     from: z.int().gte(1),
