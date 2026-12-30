@@ -28,7 +28,7 @@ export function filterStops(
   return stops.filter(
     (stop) =>
       normalize(stop.name).includes(needle) &&
-      (!line || (LINES[line]?.stops.includes(stop.name) ?? false)) &&
+      (!line || (LINES[line]?.serves.includes(stop.name) ?? false)) &&
       AMENITIES.every(({ value, field }) => !filters.includes(value) || stop[field])
   );
 }

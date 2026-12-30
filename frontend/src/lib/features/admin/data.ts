@@ -7,7 +7,7 @@ import {
   type Stop,
   type TripSummary
 } from '$lib/api/generated';
-import { unwrap } from '$lib/api/resource.svelte';
+import { ResourceError, unwrap } from '$lib/api/resource.svelte';
 import { placeStops } from '$lib/features/network/lines.svelte';
 import { minutesOf } from '$lib/features/timetable/time';
 
@@ -21,6 +21,18 @@ export async function fetchStops(signal: AbortSignal): Promise<Stop[]> {
 export async function fetchLines(signal: AbortSignal): Promise<LineDetail[]> {
   const lines = await unwrap(getLines({ signal }));
   return Promise.all(lines.map(({ id }) => unwrap(getLine({ path: { id }, signal }))));
+}
+
+export type LineWithTrips = { line: LineDetail; trips: TripSummary[] };
+
+/** One line and its trips; a missing record for an address that names none. */
+export async function fetchLine(id: string, signal: AbortSignal): Promise<LineWithTrips> {
+  if (!/^\d{1,15}$/.test(id)) throw new ResourceError('missing');
+  const [line, trips] = await Promise.all([
+    unwrap(getLine({ path: { id: Number(id) }, signal })),
+    unwrap(listLineTrips({ path: { lineId: Number(id) }, signal }))
+  ]);
+  return { line, trips };
 }
 
 /** Every trip of every line, in the order they leave. */

@@ -1,12 +1,17 @@
-/** What just happened to a record; the list it belongs to shows it until it is left. */
+/** What just happened to a record. */
 export type Notice = { text: string; link?: { href: string; label: string } };
 
-let notice = $state.raw<Notice | null>(null);
+let current = $state.raw<{ at: string; notice: Notice } | null>(null);
 
-export function announce(next: Notice | null) {
-  notice = next;
+/** Says it on the page at this address, until that page is left (see AdminNotice). */
+export function announce(at: string, notice: Notice) {
+  current = { at, notice };
 }
 
-export function currentNotice() {
-  return notice;
+export function noticeAt(address: string) {
+  return current?.at === address ? current.notice : null;
+}
+
+export function forgetNotice(address: string) {
+  if (current?.at === address) current = null;
 }

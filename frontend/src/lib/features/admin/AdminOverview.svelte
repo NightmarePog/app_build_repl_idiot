@@ -57,7 +57,7 @@
           {#each rows as { line, ends, trips, first, last } (line.id)}
             <tr>
               <th scope="row">
-                <a class="line" href={resolve('/(map)/lines/[id]', { id: String(line.id) })}>
+                <a class="line" href={resolve('/admin/(app)/lines/[id]', { id: String(line.id) })}>
                   <LinePlate number={line.number} color={line.color} size="md" label />
                   <span class="ends">
                     {#if ends}
@@ -98,7 +98,7 @@
         <dt>Linky bez spojů</dt>
         <dd>
           {#each loose.lines as line (line.id)}
-            <a class="line" href={resolve('/(map)/lines/[id]', { id: String(line.id) })}>
+            <a class="line" href={resolve('/admin/(app)/lines/[id]', { id: String(line.id) })}>
               <LinePlate number={line.number} color={line.color} size="sm" label />{line.name}
             </a>
           {/each}

@@ -7,6 +7,7 @@
   import { clock } from '$lib/features/timetable/clock.svelte';
   import { createLineTimetable } from '$lib/features/timetable/line-timetable.svelte';
   import { minutesOf } from '$lib/features/timetable/time';
+  import { czechCount } from '$lib/plural';
   import { typeNoun } from './line-style';
 
   /** Place card for a line on the map: the same frame as the stop card on /stops. */
@@ -30,7 +31,9 @@
     <LineBadge id={line.number} size="lg" />
     <div>
       <h3>{line.name}</h3>
-      <p class="facts">{typeNoun(line.type)} · {line.stops.length} zastávek</p>
+      <p class="facts">
+        {typeNoun(line.type)} · {czechCount(line.serves.length, 'zastávka', 'zastávky', 'zastávek')}
+      </p>
     </div>
   </div>
   {#if next.length}

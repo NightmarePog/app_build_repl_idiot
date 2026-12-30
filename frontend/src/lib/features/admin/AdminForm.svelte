@@ -6,9 +6,8 @@
   import PageHeader from '$lib/components/PageHeader.svelte';
   import { PAGE_KINDS } from '$lib/page-kinds';
   import { Button } from '$lib/ui/button';
-  import type { Outcome, Problem } from './save';
-
-  type Failure = Exclude<Outcome<unknown, unknown>['kind'], 'done' | 'conflict'>;
+  import AdminNotice from './AdminNotice.svelte';
+  import type { Failure, Problem } from './save';
 
   /** One record of an administration section: heading, fields and save, cancel and delete. */
   let {
@@ -18,6 +17,7 @@
     sending,
     failure = null,
     unplaced = [],
+    conflict,
     onsubmit,
     ondelete,
     remove,
@@ -26,13 +26,15 @@
     title: string;
     /** The list this record belongs to. */
     list: { href: string; label: string };
-    /** "Uložit zastávku" */
-    submit: string;
+    /** "Uložit zastávku"; left out when nothing can be changed. */
+    submit?: string;
     sending: boolean;
     /** Why the last attempt to save failed. */
     failure?: Failure | null;
     /** Problems the server named that belong to no field of this form. */
     unplaced?: Problem[];
+    /** What to do when records that depend on this one refuse the change. */
+    conflict?: string;
     onsubmit: () => void;
     /** Left out while creating a record. */
     ondelete?: () => void;
@@ -47,13 +49,14 @@
 <PageHeader kind={PAGE_KINDS.admin.label} icon={PAGE_KINDS.admin.icon} {title}>
   {#snippet back()}<BackLink href={list.href} label={list.label} />{/snippet}
 </PageHeader>
+<AdminNotice />
 
 <form
   novalidate
   aria-label={title}
   onsubmit={(event) => {
     event.preventDefault();
-    if (!sending) onsubmit();
+    if (submit && !sending) onsubmit();
   }}
 >
   {@render children()}
@@ -75,6 +78,8 @@
               {/each}
             </ul>
           {/if}
+        {:else if failure === 'conflict' && conflict}
+          <p>{conflict}</p>
         {:else if failure === 'missing'}
           <p>Záznam už neexistuje, někdo ho mezitím smazal.</p>
         {:else if failure === 'login'}
@@ -91,10 +96,14 @@
   {/if}
 
   <div class="actions">
-    <Button type="submit" size="lg" aria-disabled={sending}>
-      {sending ? 'Ukládám…' : submit}
+    {#if submit}
+      <Button type="submit" size="lg" aria-disabled={sending}>
+        {sending ? 'Ukládám…' : submit}
+      </Button>
+    {/if}
+    <Button variant="outline" size="lg" href={list.href}>
+      {submit ? 'Zrušit' : 'Hotovo'}
     </Button>
-    <Button variant="outline" size="lg" href={list.href}>Zrušit</Button>
     {#if ondelete}
       <Button variant="destructive" size="lg" class="remove" onclick={ondelete}>
         <Trash2 data-icon="inline-start" aria-hidden="true" />{remove}

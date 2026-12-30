@@ -22,8 +22,12 @@ export type Line = {
   color: string;
   ink: string;
   routes: LineRoute[];
-  /** Outbound stop names in travel order; the map and menus draw the line this way. */
+  /** Outbound stop names in travel order; menus and street names read the line this way. */
   stops: string[];
+  /** Stop sequences the map draws: one, or two when the way back leads through other stops. */
+  runs: string[][];
+  /** Every stop the line calls at in either direction. */
+  serves: string[];
   /** Side of the street (in line widths) so lines sharing a road run side by side. */
   offset: number;
 };
@@ -42,8 +46,13 @@ export function networkFailed() {
   return status === 'failed';
 }
 
-function outbound(line: LineDetail) {
-  return line.routes.find((route) => route.bound === 'outbound') ?? line.routes[0];
+/** Stop names of each direction worth drawing, outbound first; a plain return trip adds none. */
+function runsOf(line: LineDetail): string[][] {
+  const named = [...line.routes]
+    .sort((a, b) => Number(b.bound === 'outbound') - Number(a.bound === 'outbound'))
+    .map((route) => route.stops.map((stop) => stop.name));
+  const back = (named[1] ?? []).toReversed();
+  return back.join('\n') === named[0]?.join('\n') ? named.slice(0, 1) : named;
 }
 
 /** Full line details from the network load, so a line page can open without waiting. */
@@ -59,6 +68,7 @@ function apply(details: LineDetail[]) {
   for (const key of Object.keys(LINES)) delete LINES[key];
   const middle = (details.length - 1) / 2;
   details.forEach((line, index) => {
+    const runs = runsOf(line);
     LINES[line.number] = {
       apiId: line.id,
       number: line.number,
@@ -67,7 +77,9 @@ function apply(details: LineDetail[]) {
       color: line.color,
       ink: inkFor(line.color),
       routes: line.routes,
-      stops: outbound(line)?.stops.map((stop) => stop.name) ?? [],
+      stops: runs[0] ?? [],
+      runs,
+      serves: [...new Set(runs.flat())],
       offset: index - middle
     };
   });
@@ -135,13 +147,22 @@ export function placeStops(stops: Stop[]) {
   }
 }
 
+const placed = (names: string[]) => names.map((name) => POSITIONS[name]).filter(Boolean);
+
 /** Street geometry for the line, through its current stops (see streetPath). */
 export function routeCoordinates(id: LineId): LngLat[] {
-  return streetPath((LINES[id]?.stops ?? []).map((name) => POSITIONS[name]).filter(Boolean));
+  return streetPath(placed(LINES[id]?.stops ?? []));
+}
+
+/** Everything the map draws for the line: also the way back where it leads elsewhere. */
+export function lineCoordinates(id: LineId): LngLat[][] {
+  return (LINES[id]?.runs ?? [])
+    .map((names) => streetPath(placed(names)))
+    .filter((path) => path.length > 1);
 }
 
 export function linesOf(name: string): LineId[] {
-  return LINE_IDS.filter((id) => LINES[id].stops.includes(name));
+  return LINE_IDS.filter((id) => LINES[id].serves.includes(name));
 }
 
 /** First line serving the stop, used for its colour; null when it is on no known line. */
@@ -163,11 +184,12 @@ export function describeStop(name: string) {
 export function neighboursOf(name: string) {
   const result: string[] = [];
   for (const id of LINE_IDS) {
-    const stops = LINES[id].stops;
-    const index = stops.indexOf(name);
-    if (index < 0) continue;
-    if (stops[index - 1]) result.push(stops[index - 1]);
-    if (stops[index + 1]) result.push(stops[index + 1]);
+    for (const stops of LINES[id].runs) {
+      const index = stops.indexOf(name);
+      if (index < 0) continue;
+      if (stops[index - 1]) result.push(stops[index - 1]);
+      if (stops[index + 1]) result.push(stops[index + 1]);
+    }
   }
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup, not state.
   return [...new Set(result)];
@@ -175,7 +197,8 @@ export function neighboursOf(name: string) {
 
 /** Street path of a line through the named stops, in their order (so direction arrows point right). */
 export function linePath(id: LineId, names: string[]): LngLat[] {
-  return pathThrough(routeCoordinates(id), names.map((name) => POSITIONS[name]).filter(Boolean));
+  const run = LINES[id]?.runs.find((stops) => names.every((name) => stops.includes(name)));
+  return pathThrough(streetPath(placed(run ?? names)), placed(names));
 }
 
 /**

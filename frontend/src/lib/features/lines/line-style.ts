@@ -1,26 +1,19 @@
 import type { Line } from '$lib/api/generated';
 
 /** Line types the network uses; the API sends `type` as free text, so others fall back. */
-type KnownType = 'bus' | 'replacement' | 'tram' | 'trolleybus' | 'night' | 'shuttle';
-
-/** One table per type: the adjective for headings and the noun for compact meta lines. */
-const TYPES: Record<KnownType, { label: string; noun: string }> = {
-  bus: { label: 'Autobusová', noun: 'autobus' },
-  replacement: { label: 'Náhradní doprava', noun: 'náhradní doprava' },
-  tram: { label: 'Tramvajová', noun: 'tramvaj' },
-  trolleybus: { label: 'Trolejbusová', noun: 'trolejbus' },
-  night: { label: 'Noční', noun: 'noční linka' },
-  shuttle: { label: 'Kyvadlová', noun: 'kyvadlová doprava' }
+export const LINE_TYPES: Record<string, string> = {
+  bus: 'autobus',
+  tram: 'tramvaj',
+  trolleybus: 'trolejbus',
+  metro: 'metro',
+  night: 'noční linka',
+  shuttle: 'kyvadlová doprava',
+  replacement: 'náhradní doprava'
 };
-
-function known(type: Line['type']) {
-  const key = type.toLowerCase();
-  return key in TYPES ? TYPES[key as KnownType] : null;
-}
 
 /** Short mode label for compact meta lines ("autobus"), falling back to the raw API value. */
 export function typeNoun(type: Line['type']) {
-  return known(type)?.noun ?? type;
+  return LINE_TYPES[type.toLowerCase()] ?? type;
 }
 
 /** WCAG relative luminance of a #rrggbb colour. */

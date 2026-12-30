@@ -15,24 +15,42 @@ export type Outcome<T, Conflict> =
   | { kind: 'login' }
   | { kind: 'unavailable' };
 
+/** Why a record was not saved. */
+export type Failure = Exclude<Outcome<unknown, unknown>['kind'], 'done'>;
+
 /** The API answers in English; these are the reasons its validation gives. */
 const REASONS: Record<string, string> = {
   'Is required': 'Toto pole je povinné.',
   'Must be a valid URL': 'Zadejte celou webovou adresu, například https://example.com/foto.jpg.',
   'Must be 1 to 255 characters long': 'Text musí mít 1 až 255 znaků.',
-  'Must be at most 255 characters long': 'Text může mít nejvýš 255 znaků.',
   'Must contain text, without control characters': 'Zadejte běžný text.',
   'Is already used by another stop': 'Zastávka s tímto názvem už existuje.',
+  'Is already used by another line': 'Linka s tímto číslem už existuje.',
+  'Is already used by another route of this line': 'Linka už tímto směrem trasu má.',
+  'Must be a color like #4F46E5': 'Zadejte barvu, například #4F46E5.',
+  'Must name at least two stops': 'Trasa musí mít aspoň dvě zastávky.',
   'Must be a number between -1000000 and 1000000': 'Zadejte číslo.',
   'Must be a number': 'Zadejte číslo.',
   'Is required when x is set': 'Zadejte obě souřadnice, nebo žádnou.',
   'Is required when y is set': 'Zadejte obě souřadnice, nebo žádnou.'
 };
 
+const PATTERNS: [RegExp, string][] = [
+  [/^Must be at most (\d+) characters long$/, 'Text může mít nejvýš $1 znaků.'],
+  [/^Line \d+ does not exist$/, 'Linka už neexistuje, někdo ji mezitím smazal.'],
+  [/^Stop \d+ does not exist$/, 'Některá zastávka už neexistuje, někdo ji mezitím smazal.'],
+  [/^Stop \d+ appears on the route more than once$/, 'Každá zastávka může být na trase jen jednou.']
+];
+
+function inCzech(message: string) {
+  const [pattern, text] = PATTERNS.find(([known]) => known.test(message)) ?? [];
+  return REASONS[message] ?? (pattern && text ? message.replace(pattern, text) : message);
+}
+
 function problemsOf(body: unknown): Problem[] {
   const details = (body as { details?: Problem[] } | null)?.details;
   return Array.isArray(details)
-    ? details.map(({ field, message }) => ({ field, message: REASONS[message] ?? message }))
+    ? details.map(({ field, message }) => ({ field, message: inCzech(message) }))
     : [];
 }
 

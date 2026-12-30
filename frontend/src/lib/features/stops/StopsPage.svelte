@@ -25,7 +25,7 @@
   import type { Stop } from '$lib/api/generated';
   import {
     isTransfer,
-    linePath,
+    lineCoordinates,
     linesOf,
     LINE_IDS,
     LINES,
@@ -263,7 +263,7 @@
           onselect: select,
           onhover: (stop: Stop | null) => (highlighted = stop?.id ?? null),
           line,
-          fit: showLine && line ? linePath(line, LINES[line].stops) : null
+          fit: showLine && line ? lineCoordinates(line).flat() : null
         }
   );
 
@@ -562,7 +562,7 @@
                       <strong>{item.name}</strong>
                       <span
                         >{typeNoun(item.type)} · {czechCount(
-                          item.stops.length,
+                          item.serves.length,
                           'zastávka',
                           'zastávky',
                           'zastávek'

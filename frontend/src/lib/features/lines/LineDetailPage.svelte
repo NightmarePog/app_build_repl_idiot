@@ -4,7 +4,15 @@
   import { resolve } from '$app/paths';
   import { linesHref } from '$lib/links';
   import { page } from '$app/state';
-  import { ArrowRight, BusFront, ChevronRight, Clock, MapPin, TramFront } from '@lucide/svelte';
+  import {
+    ArrowRight,
+    BusFront,
+    ChevronRight,
+    Clock,
+    MapPin,
+    TrainFront,
+    TramFront
+  } from '@lucide/svelte';
   import { getLine, type LineDetail, type LineRoute } from '$lib/api/generated';
   import PageState from '$lib/components/PageState.svelte';
   import LoadingState from '$lib/components/LoadingState.svelte';
@@ -226,7 +234,7 @@
     <div class="head">
       <PageHeader
         kind={`Linka · ${typeNoun(line.type)}`}
-        icon={line.type.toLowerCase() === 'tram' ? TramFront : BusFront}
+        icon={{ tram: TramFront, metro: TrainFront }[line.type.toLowerCase()] ?? BusFront}
         title={line.name}
         color={line.color}
       >
@@ -300,7 +308,9 @@
           </dl>
           <div class="route-head">
             <h2 id="route-heading" class="heading">Trasa linky</h2>
-            <span class="leg-head"><Clock size={16} aria-hidden="true" />Jízdní doba</span>
+            {#if cumulative.size}
+              <span class="leg-head"><Clock size={16} aria-hidden="true" />Jízdní doba</span>
+            {/if}
           </div>
           <ol class="diagram" aria-label={`Zastávky směr ${route.direction}`}>
             {#each route.stops as stop, index (stop.id)}
@@ -370,7 +380,9 @@
                       />{/if}
                   </span>
                   <span class="leg tabular"
-                    >{#if first}0 min{:else if leg !== undefined}{leg} min<span class="sr-only">
+                    >{#if first && cumulative.size}0 min{:else if leg !== undefined}{leg} min<span
+                        class="sr-only"
+                      >
                         od zastávky {route.stops[0]?.name}</span
                       >{/if}</span
                   >
@@ -682,6 +694,7 @@
   }
   .transfers {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
   }

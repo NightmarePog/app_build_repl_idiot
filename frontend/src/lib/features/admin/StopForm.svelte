@@ -12,7 +12,7 @@
   import StopPlace from './StopPlace.svelte';
   import type { StopWithLines } from './data';
   import { announce } from './notice.svelte';
-  import { save, type Problem } from './save';
+  import { save, type Failure, type Problem } from './save';
   import { checkStop, stopDraft, stopInput, type StopErrors } from './stop-input';
 
   /** Creates a stop, or edits the given one. */
@@ -26,7 +26,7 @@
   const draft = $state(stopDraft(stop));
   let sending = $state(false);
   let deleting = $state(false);
-  let failure = $state<'invalid' | 'missing' | 'login' | 'unavailable' | null>(null);
+  let failure = $state<Failure | null>(null);
   let refused = $state.raw<Problem[]>([]);
   let errors = $state<StopErrors>({});
 
@@ -55,7 +55,7 @@
     );
     sending = false;
     if (result.kind === 'done') {
-      announce({
+      announce(LIST, {
         text: `Zastávka ${result.data.name} je uložená.`,
         link: {
           href: resolve('/(map)/stops/[id]', { id: String(result.data.id) }),
@@ -69,7 +69,7 @@
       refused = result.problems;
       errors = Object.fromEntries(refused.map(({ field, message }) => [field, message]));
     }
-    failure = result.kind === 'conflict' ? 'unavailable' : result.kind;
+    failure = result.kind;
     showFirst();
   }
 
@@ -173,7 +173,7 @@
     {stop}
     onclose={() => (deleting = false)}
     ondeleted={() => {
-      announce({ text: `Zastávka ${stop.name} je smazaná.` });
+      announce(LIST, { text: `Zastávka ${stop.name} je smazaná.` });
       void goto(LIST, { replaceState: true });
     }}
   />

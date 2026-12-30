@@ -1,6 +1,6 @@
 <script lang="ts" generics="T extends { id: number }">
-  import { onDestroy, type Snippet } from 'svelte';
-  import { CircleCheck, Plus, Search, X } from '@lucide/svelte';
+  import type { Snippet } from 'svelte';
+  import { Plus, Search, X } from '@lucide/svelte';
   import type { createResource } from '$lib/api/resource.svelte';
   import LoadingState from '$lib/components/LoadingState.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
@@ -8,7 +8,7 @@
   import { normalize } from '$lib/features/stops/filter';
   import { PAGE_KINDS } from '$lib/page-kinds';
   import { Button } from '$lib/ui/button';
-  import { announce, currentNotice } from './notice.svelte';
+  import AdminNotice from './AdminNotice.svelte';
 
   /** One administration section: heading, search and a table, with its loading and error states. */
   let {
@@ -37,10 +37,6 @@
     row: Snippet<[T]>;
   } = $props();
 
-  /** What the administrator just did, e.g. saved a record from this list. */
-  const notice = $derived(currentNotice());
-  onDestroy(() => announce(null));
-
   let query = $state('');
   let field: HTMLInputElement | undefined = $state();
   const all = $derived(resource.data ?? []);
@@ -68,19 +64,7 @@
   {/if}
 </div>
 
-{#if notice}
-  <p class="notice" role="status">
-    <CircleCheck class="size-5" aria-hidden="true" />
-    <span class="message">
-      <span>{notice.text}</span>
-      {#if notice.link}
-        <!-- The page that announced it resolved the address. -->
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a href={notice.link.href}>{notice.link.label}</a>
-      {/if}
-    </span>
-  </p>
-{/if}
+<AdminNotice />
 
 {#if resource.error}
   <PageState title={`${title} se nepodařilo načíst`} error onretry={resource.retry} />
@@ -138,30 +122,6 @@
   }
   .heading :global(.page-header) {
     margin-bottom: 0;
-  }
-  .notice {
-    display: flex;
-    gap: 0.625rem;
-    margin-bottom: 1rem;
-    padding: 0.625rem 0.875rem;
-    border-radius: var(--radius);
-    background: color-mix(in oklch, var(--status-ok) 14%, transparent);
-    font-weight: var(--weight-semibold);
-  }
-  .message {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.625rem;
-  }
-  .notice :global(svg) {
-    flex: none;
-    margin-top: 0.125rem;
-    color: var(--status-ok);
-  }
-  .notice a {
-    color: var(--primary);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
   .tools {
     display: flex;
@@ -267,10 +227,24 @@
   .sheet :global(tbody a:hover) {
     text-decoration: underline;
   }
+  /* The last column of every section: the button that deletes the record. */
+  .sheet :global(:is(th, td).action) {
+    width: 4rem;
+    padding-block: 0.25rem;
+    padding-left: 0;
+    text-align: right;
+  }
+  .sheet :global(td.action) {
+    color: var(--muted-foreground);
+  }
   @media (max-width: 639px) {
     .sheet :global(th),
     .sheet :global(td) {
       padding-inline: 0.75rem;
+    }
+    .sheet :global(:is(th, td).action) {
+      width: 3.25rem;
+      padding-right: 0.25rem;
     }
     /* Details that do not fit a phone are one tap away on the record's own page. */
     .sheet :global(.wide) {

@@ -22,6 +22,7 @@
     value = $bindable(null),
     error = null,
     inline = false,
+    none = (typed) => `Žádná zastávka neodpovídá „${typed}“`,
     onpick
   }: {
     id: string;
@@ -33,6 +34,8 @@
     error?: string | null;
     /** Borderless, caption inside the field: for a form that draws the box (the route card). */
     inline?: boolean;
+    /** What the list says when nothing matches the typed text. */
+    none?: (typed: string) => string;
     onpick?: () => void;
   } = $props();
 
@@ -76,16 +79,19 @@
     onpick?.();
   }
 
-  function commit() {
-    // Leaving the field with an exact (or the only) match picks it; anything else clears it.
+  /**
+   * Leaving the field with an exact (or the only) match picks it; an emptied field picks nothing.
+   * A form calls it before sending, which can come sooner. False: the text is no stop.
+   */
+  export function commit() {
     const query = fold(text);
-    if (!typed) return;
+    if (!typed) return !query || value !== null;
+    typed = false;
     const exact = stops.find((s) => fold(s.name) === query);
-    const only = matches.length === 1 ? matches[0] : null;
-    const chosen = exact ?? only;
+    const chosen = exact ?? (matches.length === 1 ? matches[0] : null);
     if (chosen && query) pick(chosen);
     else if (!query) value = null;
-    typed = false;
+    return !query || !!chosen;
   }
 
   function keydown(event: KeyboardEvent) {
@@ -201,7 +207,7 @@
         </li>
       {:else}
         <li class="empty" role="option" aria-selected="false" aria-disabled="true">
-          Žádná zastávka neodpovídá „{text}“
+          {none(text)}
         </li>
       {/each}
     </ul>

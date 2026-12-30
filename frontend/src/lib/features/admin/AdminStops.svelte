@@ -78,8 +78,8 @@
     stop={deleting}
     onclose={() => (deleting = null)}
     ondeleted={() => {
+      announce(resolve('/admin/stops'), { text: `Zastávka ${name} je smazaná.` });
       deleting = null;
-      announce({ text: `Zastávka ${name} je smazaná.` });
       stops.retry();
     }}
   />
@@ -110,28 +110,11 @@
   .equipment :global(svg) {
     margin-inline: auto;
   }
-  th.action,
-  td.action {
-    width: 4rem;
-    padding-block: 0.25rem;
-    padding-left: 0;
-    text-align: right;
-  }
-  td.action {
-    color: var(--muted-foreground);
-  }
   /* Without room for all of them the equipment is left to the stop's own page. */
   @container (max-width: 56rem) {
     th.equipment,
     td.equipment {
       display: none;
-    }
-  }
-  @media (max-width: 639px) {
-    th.action,
-    td.action {
-      width: 3.25rem;
-      padding-right: 0.25rem;
     }
   }
 </style>

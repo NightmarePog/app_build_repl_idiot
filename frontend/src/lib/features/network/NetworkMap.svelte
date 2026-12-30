@@ -18,7 +18,7 @@
     isTransfer,
     linesOf,
     primaryLine,
-    routeCoordinates,
+    lineCoordinates,
     type LineId
   } from './lines.svelte';
   import { BOUNDS, MAX_BOUNDS, STYLE_URL, type LngLat } from './campus';
@@ -95,7 +95,7 @@
 
   /** Not on the chosen line, or filtered out: hidden from the map. */
   const offLine = (stop: Stop) =>
-    (line !== null && !LINES[line]?.stops.includes(stop.name)) || dimmed.includes(stop.id);
+    (line !== null && !LINES[line]?.serves.includes(stop.name)) || dimmed.includes(stop.id);
 
   /** Reads every line and position so an effect re-runs when the network (re)loads. */
   const trackNetwork = () => [LINE_IDS.map((id) => LINES[id]), Object.values(POSITIONS)];
@@ -206,7 +206,7 @@
     const current = stops.find((stop) => stop.id === selected);
     return {
       type: 'FeatureCollection' as const,
-      features: LINE_IDS.filter((id) => routeCoordinates(id).length > 1).map((id) => ({
+      features: LINE_IDS.filter((id) => lineCoordinates(id).length).map((id) => ({
         type: 'Feature' as const,
         properties: {
           id,
@@ -221,11 +221,11 @@
                   ? focusLines.includes(id)
                     ? 1
                     : 0.14
-                  : current && !LINES[id].stops.includes(current.name)
+                  : current && !LINES[id].serves.includes(current.name)
                     ? 0.25
                     : 1
         },
-        geometry: { type: 'LineString' as const, coordinates: routeCoordinates(id) }
+        geometry: { type: 'MultiLineString' as const, coordinates: lineCoordinates(id) }
       }))
     };
   }
@@ -1136,11 +1136,12 @@
   .network-map :global(.stop-pin.active .plate) {
     transform: scale(1.3);
   }
-  .network-map :global(.stop-pin.faint) {
+  /* On the plate, because MapLibre sets the opacity of the marker itself. */
+  .network-map :global(.stop-pin.faint .plate) {
     opacity: 0.45;
   }
-  .network-map :global(.stop-pin.faint:hover),
-  .network-map :global(.stop-pin.faint:focus-visible) {
+  .network-map :global(.stop-pin.faint:hover .plate),
+  .network-map :global(.stop-pin.faint:focus-visible .plate) {
     opacity: 1;
   }
   .network-map :global(.stop-pin.board .plate),
