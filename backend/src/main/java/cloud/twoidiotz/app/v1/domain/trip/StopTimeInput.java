@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 @SnakeCase
-@Schema(name = "StopTimeInput", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+@Schema(name = "TripStopTimeInput", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
 public record StopTimeInput(
     @NotNull(message = REQUIRED)
         @Min(value = 1, message = "must be a stop ID")

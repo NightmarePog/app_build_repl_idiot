@@ -183,23 +183,10 @@ export const zRoute = z.object({
     stops: z.array(zRouteStop)
 });
 
-export const zStopTimeInput = z.object({
-    arrival_day_offset: z.int().gte(0).lte(1),
-    arrival_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
-    departure_day_offset: z.int().gte(0).lte(1),
-    departure_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
-    stop_id: z.int().gte(1)
-}).strict();
-
 export const zTeamResponse = z.object({
     members: z.array(z.string().min(1)),
     name: z.string().min(1)
 });
-
-export const zTripInput = z.object({
-    route_id: z.int().gte(1),
-    stops: z.array(zStopTimeInput).min(2).max(2147483647)
-}).strict();
 
 export const zTripStopTime = z.object({
     arrival_day_offset: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -222,6 +209,19 @@ export const zTripDetail = z.object({
     route_id: z.int().gte(1),
     stops: z.array(zTripStopTime).min(1)
 });
+
+export const zTripStopTimeInput = z.object({
+    arrival_day_offset: z.int().gte(0).lte(1),
+    arrival_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+    departure_day_offset: z.int().gte(0).lte(1),
+    departure_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+    stop_id: z.int().gte(1)
+}).strict();
+
+export const zTripInput = z.object({
+    route_id: z.int().gte(1),
+    stops: z.array(zTripStopTimeInput).min(2).max(2147483647)
+}).strict();
 
 export const zTripSummary = z.object({
     block_ref: z.string().regex(/^[A-Z][0-9]{2}$/).nullish(),

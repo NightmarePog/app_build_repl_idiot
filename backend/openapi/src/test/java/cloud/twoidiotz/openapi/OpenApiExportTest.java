@@ -224,7 +224,7 @@ class OpenApiExportTest {
 
   /** Each phase-5 contract in docs/assignment/phase-5 is binding for the paths it lists. */
   @ParameterizedTest
-  @ValueSource(strings = {"auth", "stops", "lines-routes"})
+  @ValueSource(strings = {"auth", "stops", "lines-routes", "trips"})
   @SuppressWarnings("unchecked")
   void matchesPhaseFiveContract(String part) throws Exception {
     var docs =
@@ -281,8 +281,10 @@ class OpenApiExportTest {
           expected.get("required"),
           actual.get("required").valueStream().map(n -> n.asString()).collect(Collectors.toSet()),
           name);
-      assertEquals(
-          expected.get("properties"), Set.copyOf(actual.get("properties").propertyNames()), name);
+      var properties = new java.util.HashSet<>(actual.get("properties").propertyNames());
+      // The vehicle is shown to passengers on top of what the contract asks for.
+      if (name.equals("TripDetail")) properties.remove("block_ref");
+      assertEquals(expected.get("properties"), properties, name);
     }
   }
 

@@ -43,7 +43,7 @@ public class TripEditor {
       trips.insertCalls(tripId, input.routeId(), calls);
     } catch (DuplicateKeyException exception) {
       throw new InvalidFieldException(
-          "stops[0].departure_time", "Is already the start of another trip of this route");
+          "stops[1].departure_time", "Is already the start of another trip of this route");
     }
     return tripId;
   }

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.SequencedMap;
 
 /**
- * Checks the calls of one trip. The database enforces the same rules (V10, V13, V14); here they are
+ * Checks the calls of one trip. The database enforces the same rules (V13, V14, V28); here they are
  * checked first, so the answer can name the wrong field.
  */
 final class Timetable {
@@ -39,45 +39,51 @@ final class Timetable {
   }
 
   private void checkStops(List<Long> route) {
+    var ids = stops.stream().map(StopTimeInput::stopId).toList();
     var last = -1;
-    for (var index = 0; index < stops.size(); index++) {
-      var place = route.indexOf(stops.get(index).stopId());
+    for (var index = 0; index < ids.size(); index++) {
+      var id = ids.get(index);
+      var place = route.indexOf(id);
       if (place < 0) wrong(index, "stop_id", "Is not a stop of this route");
-      else if (place <= last) wrong(index, "stop_id", "Is not in the order of the route");
+      else if (ids.indexOf(id) < index) wrong(index, "stop_id", "Is there more than once");
+      else if (place < last) wrong(index, "stop_id", "Is not in the order of the route");
       else last = place;
+    }
+    for (var id : route) {
+      if (!ids.contains(id)) wrong.add(new FieldError("stops", "Stop " + id + " is missing"));
     }
   }
 
   private void checkTimes() {
-    var end = stops.size() - 1;
     var start = stops.getFirst().departure();
     if (start >= Clock.DAY) wrong(0, "departure_day_offset", "Must be 0 at the first stop");
-    if (stops.getFirst().arrival() != start) {
-      wrong(0, "arrival_time", "Must equal the departure at the first stop");
+    for (var index = 0; index < stops.size(); index++) {
+      checkDwell(index);
+      if (index > 0) checkHop(index);
     }
-    for (var index = 1; index <= end; index++) checkCall(index);
-    if (stops.get(end).departure() != stops.get(end).arrival()) {
-      wrong(end, "departure_time", "Must equal the arrival at the last stop");
-    } else if (wrong.isEmpty() && stops.get(end).arrival() - start > LONGEST_TRIP) {
-      wrong(end, "arrival_time", "Must be within 12 hours of the start");
+    if (wrong.isEmpty() && stops.getLast().arrival() - start > LONGEST_TRIP) {
+      wrong(stops.size() - 1, "arrival_time", "Must be within 12 hours of the start");
     }
   }
 
-  private void checkCall(int index) {
-    var stop = stops.get(index);
-    var hop = stop.arrival() - stops.get(index - 1).departure();
+  private void checkDwell(int index) {
+    var dwell = stops.get(index).departure() - stops.get(index).arrival();
+    if (dwell < 0) wrong(index, "departure_time", "Is before the arrival");
+    if (dwell > LONGEST_DWELL) {
+      wrong(index, "departure_time", "Is more than an hour after the arrival");
+    }
+  }
+
+  private void checkHop(int index) {
+    var hop = stops.get(index).arrival() - stops.get(index - 1).departure();
     if (hop < 0) wrong(index, "arrival_time", "Is before the departure from the previous stop");
     if (hop > LONGEST_HOP) {
       wrong(index, "arrival_time", "Is more than 2 hours after the previous stop");
     }
-    if (index == stops.size() - 1) return;
-    var dwell = stop.departure() - stop.arrival();
-    if (dwell < 0) wrong(index, "departure_time", "Is before the arrival");
-    if (dwell > LONGEST_DWELL)
-      wrong(index, "departure_time", "Is more than an hour after the arrival");
   }
 
+  /** Stops are numbered from 1 in the answer, like stop_order everywhere in the API. */
   private void wrong(int index, String field, String message) {
-    wrong.add(new FieldError("stops[" + index + "]." + field, message));
+    wrong.add(new FieldError("stops[" + (index + 1) + "]." + field, message));
   }
 }

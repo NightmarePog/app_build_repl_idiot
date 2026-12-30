@@ -19,5 +19,11 @@ public record TripInput(
     @NotNull(message = "is required")
         @Size(min = 2, message = "must have at least two stops")
         @ArraySchema(
-            arraySchema = @Schema(description = "Calls at the stops of the route, in its order."))
+            arraySchema =
+                @Schema(
+                    description =
+                        "Timetable of the trip: every stop of the route exactly once, in route order. A"
+                            + " bus leaves a stop at or after its arrival and gets to the next one at or"
+                            + " after that. It waits an hour at most, reaches the next stop within 2 hours"
+                            + " and the last one within 12 hours of the start."))
         List<@NotNull(message = "is required") @Valid StopTimeInput> stops) {}

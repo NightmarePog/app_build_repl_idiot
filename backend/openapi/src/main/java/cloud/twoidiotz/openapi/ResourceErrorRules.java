@@ -52,7 +52,7 @@ final class ResourceErrorRules {
                     .filter(value -> !value.isBlank())
                     .findFirst()
                     .orElseGet(() -> parameter.getParameter().getName()))
-        .filter("id"::equals)
+        .filter(name -> name.equals("id") || name.endsWith("Id"))
         .isPresent();
   }
 

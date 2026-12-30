@@ -1290,6 +1290,16 @@
             },
             "description": "Trip created successfully"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "The request body is invalid. Nothing is saved."
+          },
           "401": {
             "content": {
               "application/json": {
@@ -1299,16 +1309,6 @@
               }
             },
             "description": "Missing, invalid or expired access token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            },
-            "description": "The request body is invalid. Nothing is saved."
           }
         },
         "security": [
@@ -1365,9 +1365,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             },
-            "description": "Trip not found (`{\"error\": \"Trip not found\"}`)."
+            "description": "Trip not found"
           }
         },
         "security": [
@@ -1468,11 +1473,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ValidationError"
                 }
               }
             },
-            "description": "Invalid trip ID"
+            "description": "The request body or the ID is invalid. Nothing is saved."
           },
           "401": {
             "content": {
@@ -1492,17 +1497,7 @@
                 }
               }
             },
-            "description": "Trip not found (`{\"error\": \"Trip not found\"}`)."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            },
-            "description": "The request body is invalid. Nothing is saved."
+            "description": "Trip not found"
           }
         },
         "security": [
@@ -2275,51 +2270,6 @@
         },
         "required": ["id", "image_url", "name"]
       },
-      "StopTimeInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "arrival_day_offset": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Calendar days after the day the trip starts.",
-            "example": 0,
-            "maximum": 1,
-            "minimum": 0
-          },
-          "arrival_time": {
-            "type": "string",
-            "example": "07:04",
-            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
-          },
-          "departure_day_offset": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Calendar days after the day the trip starts.",
-            "example": 0,
-            "maximum": 1,
-            "minimum": 0
-          },
-          "departure_time": {
-            "type": "string",
-            "example": "07:05",
-            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
-          },
-          "stop_id": {
-            "type": "integer",
-            "format": "int64",
-            "example": 8,
-            "minimum": 1
-          }
-        },
-        "required": [
-          "arrival_day_offset",
-          "arrival_time",
-          "departure_day_offset",
-          "departure_time",
-          "stop_id"
-        ]
-      },
       "TeamResponse": {
         "type": "object",
         "properties": {
@@ -2417,9 +2367,9 @@
           },
           "stops": {
             "type": "array",
-            "description": "Calls at the stops of the route, in its order.",
+            "description": "Timetable of the trip: every stop of the route exactly once, in route order. A bus leaves a stop at or after its arrival and gets to the next one at or after that. It waits an hour at most, reaches the next stop within 2 hours and the last one within 12 hours of the start.",
             "items": {
-              "$ref": "#/components/schemas/StopTimeInput"
+              "$ref": "#/components/schemas/TripStopTimeInput"
             },
             "maxItems": 2147483647,
             "minItems": 2
@@ -2472,6 +2422,51 @@
           "departure_time",
           "stop",
           "stop_order"
+        ]
+      },
+      "TripStopTimeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "arrival_day_offset": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Calendar days after the day the trip starts.",
+            "example": 0,
+            "maximum": 1,
+            "minimum": 0
+          },
+          "arrival_time": {
+            "type": "string",
+            "example": "07:04",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "departure_day_offset": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Calendar days after the day the trip starts.",
+            "example": 0,
+            "maximum": 1,
+            "minimum": 0
+          },
+          "departure_time": {
+            "type": "string",
+            "example": "07:05",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "stop_id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 8,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "arrival_day_offset",
+          "arrival_time",
+          "departure_day_offset",
+          "departure_time",
+          "stop_id"
         ]
       },
       "TripSummary": {

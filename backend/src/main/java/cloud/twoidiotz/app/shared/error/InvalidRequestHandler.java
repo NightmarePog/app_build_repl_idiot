@@ -46,6 +46,7 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class InvalidRequestHandler {
   private static final String BODY = "body";
+  private static final Pattern INDEX = Pattern.compile("\\[(\\d+)]");
   private static final Pattern LIST_ITEM = Pattern.compile("(.+)\\[(\\d+)]");
   private static final PropertyNamingStrategies.SnakeCaseStrategy SNAKE_CASE =
       new PropertyNamingStrategies.SnakeCaseStrategy();
@@ -137,13 +138,19 @@ public class InvalidRequestHandler {
         .toList();
   }
 
-  /** A plain value in a list has no field name of its own: the list is the field, not "ids[2]". */
+  /**
+   * Items count from 1 in the answer, like stop_order. A plain value in a list has no field name of
+   * its own: the list is the field, not "stop_ids[2]".
+   */
   private static FieldError named(String field, String message) {
-    var item = LIST_ITEM.matcher(field);
+    var counted =
+        INDEX
+            .matcher(field)
+            .replaceAll(index -> "[" + (Integer.parseInt(index.group(1)) + 1) + "]");
+    var item = LIST_ITEM.matcher(counted);
     return item.matches()
-        ? new FieldError(
-            item.group(1), "Item " + (Integer.parseInt(item.group(2)) + 1) + " " + message)
-        : new FieldError(field, sentence(message));
+        ? new FieldError(item.group(1), "Item " + item.group(2) + " " + message)
+        : new FieldError(counted, sentence(message));
   }
 
   /** "stop_ids[1]" or "stops[0].arrival_time"; the whole body when no field is to blame. */

@@ -92,7 +92,7 @@ a používá tajnou proměnnou `POSTGRES_PASSWORD`.
 - `stop_time` odkazuje na konkrétní zastávku trasy (`route_stop_id`). Cizí klíč
   `(route_stop_id, route_id)` a `(trip_id, route_id)` zaručuje, že zastávka patří trase spoje,
   primární klíč `(trip_id, route_stop_id)` že je ve spoji nejvýš jednou, CHECK že příjezd
-  není po odjezdu. Odložený trigger při commitu hlídá, že spoj má aspoň dvě zastávky, vyjíždí
+  není po odjezdu. Odložený trigger při commitu hlídá, že spoj má každou zastávku trasy, vyjíždí
   před 24:00 svého provozního dne a nejede zpátky v čase.
 - `stop_time.route_id` není duplicitní údaj: je to druhá polovina obou složených cizích klíčů
   a vždy se rovná `trip.route_id` (vynucuje to cizí klíč na `trip`), takže se nemůže rozejít.
@@ -113,8 +113,9 @@ a používá tajnou proměnnou `POSTGRES_PASSWORD`.
 ## Správa sítě (fáze 5)
 
 - Zápisy (`POST`, `PUT`, `DELETE` na `/stops`, `/lines`, `/routes` a `/trips`) vrací u špatných dat
-  pole `details`: název pole a důvod. Stav určuje kontrakt daného zdroje: zastávky a spoje `422`,
-  linky a trasy `400` (`@ApiResource(invalidBody = …)`, podle toho odpovídá server i OpenAPI).
+  pole `details`: název pole a důvod. Stav určuje kontrakt daného zdroje: zastávky `422`,
+  linky, trasy a spoje `400` (`@ApiResource(invalidBody = …)`, podle toho odpovídá server i OpenAPI).
+  Zastávky v poli se číslují od 1 stejně jako `stop_order`: `stops[3].arrival_time` je třetí.
   Neplatné ID vrací `400`, neexistující záznam `404`.
 - Zastávku na trase nejde smazat: `409` vrátí i seznam linek, které přes ni jedou. Totéž hlídá
   databáze (`ON DELETE RESTRICT`, V25). Úprava zastávky její vazby nemění.

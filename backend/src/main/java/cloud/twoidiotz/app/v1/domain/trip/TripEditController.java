@@ -4,17 +4,21 @@ import cloud.twoidiotz.app.shared.api.ApiDelete;
 import cloud.twoidiotz.app.shared.api.ApiPost;
 import cloud.twoidiotz.app.shared.api.ApiPut;
 import cloud.twoidiotz.app.shared.api.ApiResource;
+import cloud.twoidiotz.app.shared.error.ApiError;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@ApiResource(value = "Trip", invalidBody = HttpStatus.UNPROCESSABLE_CONTENT)
+@ApiResource("Trip")
 @Tag(name = "Trips")
 @RequiredArgsConstructor
 public class TripEditController {
@@ -27,7 +31,6 @@ public class TripEditController {
     return ResponseEntity.created(URI.create("/api/v1/trips/" + id)).body(trips.get(id));
   }
 
-  @TripNotFound
   @ApiPut(value = "/trips/{tripId}", description = "Replaces the route and all times of a trip.")
   public TripDetailResponse update(
       @PathVariable @Min(1) long tripId, @Valid @RequestBody TripInput input) {
@@ -35,7 +38,16 @@ public class TripEditController {
     return trips.get(tripId);
   }
 
-  @TripNotFound
+  // Published with any media type before; both stay, so that generated clients keep working.
+  @ApiResponse(
+      responseCode = "404",
+      description = "Trip not found",
+      content = {
+        @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = ApiError.class)),
+        @Content(mediaType = MediaType.ALL_VALUE, schema = @Schema(implementation = ApiError.class))
+      })
   @ApiDelete("/trips/{tripId}")
   public void delete(@PathVariable @Min(1) long tripId) {
     editor.delete(tripId);

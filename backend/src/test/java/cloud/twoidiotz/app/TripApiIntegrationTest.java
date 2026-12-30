@@ -235,15 +235,9 @@ class TripApiIntegrationTest {
             "INSERT INTO route_stop (route_id, stop_id, position) SELECT route_id, stop_id, 99"
                 + " FROM route_stop WHERE id = "
                 + stop.formatted(1),
-            // Arriving at the first stop earlier than leaving it: a trip starts on departure.
-            "UPDATE stop_time SET arrival_time = '00:01' WHERE trip_id = 101001 AND route_stop_id ="
-                + " "
-                + stop.formatted(1),
-            // Leaving the last stop later than arriving: a trip ends on arrival.
-            "UPDATE stop_time SET departure_time = departure_time + INTERVAL '5 minutes'"
-                + " WHERE trip_id = 101001 AND route_stop_id = (SELECT route_stop_id FROM"
-                + " stop_time st JOIN route_stop rs ON rs.id = st.route_stop_id WHERE"
-                + " st.trip_id = 101001 ORDER BY rs.position DESC LIMIT 1)",
+            // Leaving a stop out of the timetable, and taking a timetabled stop off the route.
+            "DELETE FROM stop_time WHERE trip_id = 101001 AND route_stop_id = " + stop.formatted(2),
+            "DELETE FROM route_stop WHERE id = " + stop.formatted(2),
             // A dwell longer than an hour at a middle stop.
             "UPDATE stop_time SET arrival_time = arrival_time - INTERVAL '2 hours'"
                 + " WHERE trip_id = 101001 AND route_stop_id = "
@@ -260,7 +254,13 @@ class TripApiIntegrationTest {
             "UPDATE stop_time SET arrival_time = '00:01', departure_time = '00:01'"
                 + " WHERE trip_id = 101001 AND route_stop_id = "
                 + stop.formatted(1),
-            // A new stop between timetabled stops of the route.
+            // A new stop at the start or the end of a route with trips.
+            "INSERT INTO route_stop (route_id, stop_id, position) SELECT "
+                + route
+                + ", min(id), 99 FROM station WHERE id NOT IN (SELECT stop_id FROM route_stop"
+                + " WHERE route_id = "
+                + route
+                + ")",
             "INSERT INTO route_stop (route_id, stop_id, position) SELECT "
                 + route
                 + ", min(id), 0 FROM station WHERE id NOT IN (SELECT stop_id FROM route_stop"
@@ -309,61 +309,6 @@ class TripApiIntegrationTest {
                     "UPDATE stop_time SET arrival_time = '23:00', departure_time = '23:00'"
                         + " WHERE trip_id = 101001 AND route_stop_id = "
                         + first));
-      } finally {
-        connection.rollback();
-      }
-    }
-  }
-
-  @Test
-  void takingAStopOffARouteRemovesItsCallsAndTripsLeftWithoutATimetable() throws Exception {
-    // The API refuses to delete a stop on a route; this is what removing it from the route does.
-    try (var connection = dataSource.getConnection()) {
-      connection.setAutoCommit(false);
-      try (var sql = connection.createStatement()) {
-        sql.execute(
-            "DELETE FROM route_stop WHERE stop_id = (SELECT id FROM station WHERE name ="
-                + " 'Kernel Hub')");
-        sql.execute("SET CONSTRAINTS ALL IMMEDIATE");
-        try (var result =
-            sql.executeQuery(
-                "SELECT count(*) FROM stop_time st JOIN route_stop rs ON rs.id = st.route_stop_id"
-                    + " JOIN station s ON s.id = rs.stop_id WHERE s.name = 'Kernel Hub'")) {
-          result.next();
-          assertEquals(0, result.getLong(1));
-        }
-        try (var result =
-            sql.executeQuery(
-                "SELECT count(*) FROM trip WHERE (SELECT count(*) FROM stop_time"
-                    + " WHERE trip_id = trip.id) < 2")) {
-          result.next();
-          assertEquals(0, result.getLong(1));
-        }
-      } finally {
-        connection.rollback();
-      }
-    }
-  }
-
-  @Test
-  void takingATerminalStopOffARouteMakesTheNextCallTheNewEnd() throws Exception {
-    // Every trip of line B starts or ends at Hopper Hall; its neighbour has a dwell on some trips.
-    try (var connection = dataSource.getConnection()) {
-      connection.setAutoCommit(false);
-      try (var sql = connection.createStatement()) {
-        sql.execute(
-            "DELETE FROM route_stop WHERE stop_id IN (SELECT id FROM station WHERE name IN"
-                + " ('Hopper Hall', 'Turing Terminal'))");
-        sql.execute("SET CONSTRAINTS ALL IMMEDIATE");
-        try (var result =
-            sql.executeQuery(
-                "SELECT count(*) FROM trip_summary ts JOIN stop_time st ON st.trip_id = ts.trip_id"
-                    + " JOIN route_stop rs ON rs.id = st.route_stop_id"
-                    + " WHERE rs.stop_id IN (ts.origin_id, ts.dest_id)"
-                    + " AND st.arrival_time <> st.departure_time")) {
-          result.next();
-          assertEquals(0, result.getLong(1));
-        }
       } finally {
         connection.rollback();
       }

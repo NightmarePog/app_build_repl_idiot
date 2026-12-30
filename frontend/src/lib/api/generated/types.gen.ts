@@ -317,20 +317,6 @@ export type StopSummary = {
     name: string;
 };
 
-export type StopTimeInput = {
-    /**
-     * Calendar days after the day the trip starts.
-     */
-    arrival_day_offset: number;
-    arrival_time: string;
-    /**
-     * Calendar days after the day the trip starts.
-     */
-    departure_day_offset: number;
-    departure_time: string;
-    stop_id: number;
-};
-
 export type TeamResponse = {
     members: Array<string>;
     name: string;
@@ -364,9 +350,9 @@ export type TripDetail = {
 export type TripInput = {
     route_id: number;
     /**
-     * Calls at the stops of the route, in its order.
+     * Timetable of the trip: every stop of the route exactly once, in route order. A bus leaves a stop at or after its arrival and gets to the next one at or after that. It waits an hour at most, reaches the next stop within 2 hours and the last one within 12 hours of the start.
      */
-    stops: Array<StopTimeInput>;
+    stops: Array<TripStopTimeInput>;
 };
 
 export type TripStopTime = {
@@ -385,6 +371,20 @@ export type TripStopTime = {
      * 1-based position of the stop on the route, as in GET /lines/{id}.
      */
     stop_order: number;
+};
+
+export type TripStopTimeInput = {
+    /**
+     * Calendar days after the day the trip starts.
+     */
+    arrival_day_offset: number;
+    arrival_time: string;
+    /**
+     * Calendar days after the day the trip starts.
+     */
+    departure_day_offset: number;
+    departure_time: string;
+    stop_id: number;
 };
 
 export type TripSummary = {
@@ -1393,13 +1393,13 @@ export type CreateTripData = {
 
 export type CreateTripErrors = {
     /**
+     * The request body is invalid. Nothing is saved.
+     */
+    400: ValidationError;
+    /**
      * Missing, invalid or expired access token
      */
     401: Error;
-    /**
-     * The request body is invalid. Nothing is saved.
-     */
-    422: ValidationError;
 };
 
 export type CreateTripError = CreateTripErrors[keyof CreateTripErrors];
@@ -1432,7 +1432,7 @@ export type DeleteTripErrors = {
      */
     401: Error;
     /**
-     * Trip not found (`{"error": "Trip not found"}`).
+     * Trip not found
      */
     404: Error;
 };
@@ -1490,21 +1490,17 @@ export type UpdateTripData = {
 
 export type UpdateTripErrors = {
     /**
-     * Invalid trip ID
+     * The request body or the ID is invalid. Nothing is saved.
      */
-    400: Error;
+    400: ValidationError;
     /**
      * Missing, invalid or expired access token
      */
     401: Error;
     /**
-     * Trip not found (`{"error": "Trip not found"}`).
+     * Trip not found
      */
     404: Error;
-    /**
-     * The request body is invalid. Nothing is saved.
-     */
-    422: ValidationError;
 };
 
 export type UpdateTripError = UpdateTripErrors[keyof UpdateTripErrors];

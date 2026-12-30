@@ -120,3 +120,21 @@ In the admin panel, allow users to create, edit, and delete a route and its trip
 - If a trip already has connections, you cannot change its stops or their order. The administrator must see this in advance, not after the form is submitted. Explain to them that they must first delete the route’s connections.
 - The administrator must confirm the deletion of both the line and the route.
 - If the API rejects the deletion (the route has connections, the line has routes), explain to the administrator why and what they must do first.
+
+## Schedule Management (task-52)
+
+“The 7:00 a.m. trip isn't enough. Hilbert wants another one at 7:30.”
+
+Extend the REST API so that the administrator can manage trips, including their schedules:
+
+- `POST /api/v1/trips` creates a trip on an existing route along with arrival and departure times at stops,
+- `PUT /api/v1/trips/{id}` updates a trip and its schedule,
+- `DELETE /api/v1/trips/{id}` deletes a trip.
+Rules:
+
+- The schedule includes each stop on the route exactly once, in the order of the route.
+- The arrival time must not be later than the departure time at the same stop.
+- Times along the route must be in chronological order, even across midnight (`*_day_offset`).
+- Reject invalid data with a `400 Bad Request` and a message explaining what is wrong. In such cases, nothing must be saved to the database.
+- Deleting a connection also deletes its schedule and returns a `204 No Content` response. A nonexistent connection returns a `404 Not Found` response.
+- A deleted connection must no longer appear in the list of connections for the line or in the departures from stops.

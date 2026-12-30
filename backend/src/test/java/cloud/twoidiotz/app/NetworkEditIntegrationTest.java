@@ -113,7 +113,7 @@ class NetworkEditIntegrationTest {
       for (var method : List.of("GET", "DELETE")) {
         assertEquals(400, request(method, "/routes/" + id, null).statusCode());
       }
-      assertRefused(400, "PUT", "/routes/" + id, route("inbound", reversed), "id");
+      assertRefused("PUT", "/routes/" + id, route("inbound", reversed), "id");
     }
   }
 
@@ -205,19 +205,31 @@ class NetworkEditIntegrationTest {
     assertTrue(trip.get("block_ref").isNull());
     assertEquals(1, departures(stops.get(1), trip));
 
-    // A trip may leave out a stop of its route.
-    var shorter = List.of(stops.get(0), stops.get(2), stops.get(3));
-    var replaced = request("PUT", path, trip(route, 8 * 60, shorter));
+    // Moved to another route of the line, with a wait before the start and after the end.
+    var back = id(request("POST", "/routes", route("inbound", stops.subList(0, 3).reversed())));
+    var waiting =
+        trip(back, 8 * 60, stops.subList(0, 3).reversed())
+            .replaceFirst("\"arrival_time\":\"08:00\"", "\"arrival_time\":\"07:50\"")
+            .replaceFirst("\"departure_time\":\"08:06\"", "\"departure_time\":\"08:15\"");
+    var replaced = request("PUT", path, waiting);
     assertEquals(200, replaced.statusCode(), replaced.body());
-    assertEquals(shorter, stopIds(mapper.readTree(replaced.body())));
-    assertEquals("08:00", mapper.readTree(replaced.body()).get("departure_time").asString());
-    assertEquals(0, departures(stops.get(1), trip));
+    var moved = mapper.readTree(replaced.body());
+    assertEquals(trip.get("id"), moved.get("id"));
+    assertEquals(back, moved.get("route_id").asLong());
+    assertEquals("inbound", moved.get("direction").asString());
+    assertEquals(stops.subList(0, 3).reversed(), stopIds(moved));
+    assertEquals("08:00", moved.get("departure_time").asString());
+    assertEquals("07:50", moved.at("/stops/0/arrival_time").asString());
+    assertEquals("08:15", moved.at("/stops/2/departure_time").asString());
+    assertEquals(0, departures(stops.get(3), trip));
 
     // The same trip may be saved again without colliding with itself.
-    assertEquals(200, request("PUT", path, trip(route, 8 * 60, shorter)).statusCode());
+    assertEquals(200, request("PUT", path, trip(route, 8 * 60, stops)).statusCode());
     var other = id(request("POST", "/trips", trip(route, 10 * 60, stops)));
-    assertRefused(422, "PUT", path, trip(route, 10 * 60, stops), "stops[0].departure_time");
-    assertEquals(shorter, stopIds(mapper.readTree(request("GET", path, null).body())));
+    var kept = request("GET", path, null).body();
+    assertRefused("PUT", path, trip(route, 10 * 60, stops), "stops[1].departure_time");
+    assertRefused("PUT", path, trip(route, 9 * 60, stops.subList(0, 3)), "stops");
+    assertEquals(kept, request("GET", path, null).body());
 
     assertEquals(204, request("DELETE", path, null).statusCode());
     assertEquals(204, request("DELETE", "/trips/" + other, null).statusCode());
@@ -225,32 +237,37 @@ class NetworkEditIntegrationTest {
       assertEquals(404, request(method, path, null).statusCode());
     }
     assertEquals(404, request("PUT", path, trip(route, 8 * 60, stops)).statusCode());
-    assertEquals(400, request("DELETE", "/trips/x", null).statusCode());
+    assertError(400, "Invalid trip ID", request("DELETE", "/trips/x", null));
+    assertRefused("PUT", "/trips/-1", trip(route, 8 * 60, stops), "id");
+    assertEquals(204, request("DELETE", "/routes/" + back, null).statusCode());
   }
 
   @Test
   void invalidTripsNameTheField() throws Exception {
     var route = id(request("POST", "/routes", route("outbound", stops.subList(0, 3))));
     var valid = trip(route, 9 * 60, stops.subList(0, 3));
-    assertInvalid("/trips", valid.replace("09:03", "25:00"), "stops[1].arrival_time");
-    assertInvalid("/trips", valid.replace("09:03", "9:03"), "stops[1].arrival_time");
-    assertInvalid("/trips", valid.replace("09:03", "08:59"), "stops[1].arrival_time");
+    assertInvalid("/trips", valid.replace("09:03", "25:00"), "stops[2].arrival_time");
+    assertInvalid("/trips", valid.replace("09:03", "9:03"), "stops[2].arrival_time");
+    assertInvalid("/trips", valid.replace("09:03", "08:59"), "stops[2].arrival_time");
     assertInvalid(
         "/trips",
         valid.replace("\"stop_id\":" + stops.get(2), "\"stop_id\":null"),
-        "stops[2].stop_id");
-    assertInvalid("/trips", trip(route, 9 * 60, stops), "stops[3].stop_id");
+        "stops[3].stop_id");
+    assertInvalid("/trips", trip(route, 9 * 60, stops), "stops[4].stop_id");
     assertInvalid(
-        "/trips", trip(route, 9 * 60, stops.reversed().subList(1, 4)), "stops[1].stop_id");
+        "/trips", trip(route, 9 * 60, stops.reversed().subList(1, 4)), "stops[2].stop_id");
+    assertInvalid("/trips", trip(route, 9 * 60, stops.subList(0, 2)), "stops");
     assertInvalid("/trips", trip(route, 9 * 60, stops.subList(0, 1)), "stops");
     assertInvalid("/trips", trip(9999999, 9 * 60, stops.subList(0, 3)), "route_id");
     assertInvalid("/trips", "{}", "route_id", "stops");
+    assertInvalid("/trips", valid.replace("\"09:03\"", "[]"), "stops[2].arrival_time");
+    assertInvalid("/trips", "{\"route_id\":%d,\"stops\":[null,null]}".formatted(route), "stops");
     assertInvalid(
         "/trips",
         valid.replace("\"departure_day_offset\":0", "\"departure_day_offset\":2"),
-        "stops[0].departure_day_offset",
         "stops[1].departure_day_offset",
-        "stops[2].departure_day_offset");
+        "stops[2].departure_day_offset",
+        "stops[3].departure_day_offset");
     assertEquals(
         0, sql.queryForObject("SELECT count(*) FROM trip WHERE route_id = ?", int.class, route));
   }
@@ -266,7 +283,7 @@ class NetworkEditIntegrationTest {
         answers.add(future.get());
       }
       assertEquals(1, answers.stream().filter(status -> status == 201).count(), "" + answers);
-      assertEquals(5, answers.stream().filter(status -> status == 422).count(), "" + answers);
+      assertEquals(5, answers.stream().filter(status -> status == 400).count(), "" + answers);
     }
   }
 
@@ -312,9 +329,8 @@ class NetworkEditIntegrationTest {
         .count();
   }
 
-  /** Routes answer an invalid body with 400, trips with 422. */
   private void assertInvalid(String path, String body, String... fields) throws Exception {
-    assertRefused(path.equals("/routes") ? 400 : 422, "POST", path, body, fields);
+    assertRefused("POST", path, body, fields);
   }
 
   private void assertError(int status, String error, HttpResponse<String> response)
@@ -324,10 +340,10 @@ class NetworkEditIntegrationTest {
         mapper.readTree("{\"error\":\"" + error + "\"}"), mapper.readTree(response.body()));
   }
 
-  private void assertRefused(int status, String method, String path, String body, String... fields)
+  private void assertRefused(String method, String path, String body, String... fields)
       throws Exception {
     var response = request(method, path, body);
-    assertEquals(status, response.statusCode(), body + response.body());
+    assertEquals(400, response.statusCode(), body + response.body());
     var error = mapper.readTree(response.body());
     assertFalse(error.get("error").asString().isBlank());
     var named =
