@@ -4,7 +4,8 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { isAdminView, isMapView } from '$lib/links';
-  import { Moon, Search, Sun } from '@lucide/svelte';
+  import { PAGE_KINDS } from '$lib/page-kinds';
+  import { Moon, Search, Sun, UserRound } from '@lucide/svelte';
   import { Button } from '$lib/ui/button';
   import { prefersReducedMotion } from '$lib/motion';
   import { cn } from '$lib/utils';
@@ -196,6 +197,13 @@
         <span class="search-label">Hledat…</span>
         <kbd aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
+      <!-- Leads through the login; inside the administration its own menu takes over. -->
+      {#if !isAdminView(page.url.pathname)}
+        <a href={resolve('/admin')} class="admin-link" title="Přihlášení do administrace">
+          <UserRound class="size-4" aria-hidden="true" />
+          <span>{PAGE_KINDS.admin.label}</span>
+        </a>
+      {/if}
       <Button
         variant="ghost"
         size="icon"
@@ -354,6 +362,49 @@
       white-space: nowrap;
     }
   }
+  .admin-link {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    /* Its own padding is part of the space to its neighbours, not on top of it. */
+    margin-inline: -0.625rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius);
+    font-size: var(--fs-sm);
+    font-weight: var(--weight-semibold);
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
+  .map-page .admin-link {
+    margin-inline: 0;
+  }
+  .admin-link:hover {
+    background: var(--muted);
+  }
+  /* The map's side panel has no room for both, and the word says more than the icon. */
+  @media (min-width: 980px) {
+    .map-page .admin-link :global(svg) {
+      display: none;
+    }
+  }
+  /* Phones: an icon button like search and theme, named for screen readers. */
+  @media (max-width: 767px) {
+    .admin-link {
+      width: 2.75rem;
+      margin-inline: 0;
+      padding: 0;
+    }
+    .admin-link span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   .brand-mark {
     display: flex;
     align-items: center;
@@ -376,7 +427,8 @@
     display: block;
   }
   @media (max-width: 767px) {
-    .header-inner {
+    .header-inner,
+    .map-page .header-inner {
       gap: 0.5rem;
     }
     /* Phones: search shrinks to an icon button beside the theme toggle. */

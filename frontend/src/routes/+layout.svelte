@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../app.css';
   import { resolve } from '$app/paths';
-  import { Navigation } from '@lucide/svelte';
+  import { Navigation, UserRound } from '@lucide/svelte';
   import AppShell from '$lib/components/AppShell.svelte';
   import CommandPalette, {
     fuzzyScore,
@@ -27,6 +27,7 @@
   import { forgetTrips } from '$lib/features/timetable/trips';
   import { isAdminView, isMapView } from '$lib/links';
   import { mapSearch } from '$lib/map-search.svelte';
+  import { PAGE_KINDS } from '$lib/page-kinds';
   let { children } = $props();
 
   let paletteOpen = $state(false);
@@ -164,7 +165,14 @@
       suggested: index < 6
     })),
     ...lineItems,
-    ...tripItems
+    ...tripItems,
+    {
+      key: 'admin',
+      label: PAGE_KINDS.admin.label,
+      sub: 'Přihlášení a správa zastávek, linek a spojů',
+      href: resolve('/admin'),
+      lines: []
+    }
   ]);
 
   function choose(item: PaletteItem) {
@@ -176,11 +184,13 @@
 {#snippet paletteIcon(item: PaletteItem)}
   {@const entry = paletteItems.find((candidate) => candidate.key === item.key)}
   {#if entry?.route}
-    <Navigation size={16} />
+    <Navigation class="ml-[3px]" size={16} />
   {:else if entry?.lines.length}
     <span class="flex gap-0.5">
       {#each entry.lines as id (id)}<LineBadge {id} />{/each}
     </span>
+  {:else if entry?.key === 'admin'}
+    <UserRound class="ml-[3px]" size={16} />
   {:else}
     <span class="ml-1.5 size-2.5 rounded-full border-2 border-muted-foreground"></span>
   {/if}

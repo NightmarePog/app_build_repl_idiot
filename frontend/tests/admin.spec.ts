@@ -121,6 +121,34 @@ test('the login survives a refresh and every section offers logout', async ({ pa
   await expect(form(page)).toBeVisible();
 });
 
+test('passenger pages lead to the administration', async ({ page }) => {
+  await mockAuth(page);
+  const link = page.getByRole('banner').getByRole('link', { name: 'Administrace' });
+  for (const path of ['/', '/contact']) {
+    await page.goto(path);
+    await expect(link).toBeInViewport({ ratio: 1 });
+  }
+  await link.click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  // Its own menu takes over from here.
+  await expect(link).toHaveCount(0);
+
+  // Whoever is logged in already is not asked again, also when coming from the search.
+  await logIn(page);
+  await page.goto('/contact');
+  await link.click();
+  await expect(nav(page)).toBeVisible();
+  await page.goto('/contact');
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Hledat/ })
+    .click();
+  const search = page.getByRole('dialog', { name: 'Hledat v aplikaci' });
+  await search.getByRole('combobox').fill('přihlášení');
+  await search.getByRole('option', { name: /Administrace/ }).click();
+  await expect(nav(page)).toBeVisible();
+});
+
 test('every administration address needs a login', async ({ page }) => {
   await mockAuth(page);
   for (const path of ['/admin', '/admin/stops', '/admin/lines', '/admin/trips']) {
