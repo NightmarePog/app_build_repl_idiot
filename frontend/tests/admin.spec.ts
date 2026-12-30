@@ -149,6 +149,21 @@ test('passenger pages lead to the administration', async ({ page }) => {
   await expect(nav(page)).toBeVisible();
 });
 
+test('the overview says when nothing needs attention and maps the network', async ({ page }) => {
+  await mockAuth(page);
+  await page.route('**/api/v1/lines/*/trips', (route) => {
+    const line = seedLines.find(({ id }) => route.request().url().includes(`/lines/${id}/`))!;
+    return route.fulfill({ json: [{ ...trip(line.id, '07:00'), line }] });
+  });
+  await logIn(page);
+  await expect(page.getByText('Všechno v pořádku')).toBeVisible();
+  await expect(page.getByText('Linky bez spojů')).toHaveCount(0);
+
+  // The map is the passengers' one; here a stop leads to its form.
+  await page.getByRole('button', { name: 'Vybrat zastávku Kernel Hub' }).click();
+  await expect(page).toHaveURL(/\/admin\/stops\/8$/);
+});
+
 test('every administration address needs a login', async ({ page }) => {
   await mockAuth(page);
   for (const path of ['/admin', '/admin/stops', '/admin/lines', '/admin/trips']) {

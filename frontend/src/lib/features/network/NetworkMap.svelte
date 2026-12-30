@@ -800,12 +800,14 @@
     });
   });
 
-  // Size changes (expand / collapse) keep the framed points in view.
+  // Size changes (expand / collapse) keep the framed points, or else the whole campus, in view.
   export function reframe() {
-    const bounds = fit ? boundsOf(fit) : null;
+    const bounds = fit ? boundsOf(fit) : focus ? null : BOUNDS;
+    // The observer reports the new size only after this frame; the camera needs it now.
+    map?.resize();
     if (map && bounds)
       map.fitBounds(bounds, {
-        padding: fitPadding(),
+        padding: fit ? fitPadding() : 24,
         maxZoom: 16.5,
         pitch: pitchFor(),
         bearing: BEARING,

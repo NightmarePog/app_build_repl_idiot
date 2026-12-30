@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { ArrowLeftRight, Check } from '@lucide/svelte';
   import type { TripSummary } from '$lib/api/generated';
@@ -6,6 +7,9 @@
   import LoadingState from '$lib/components/LoadingState.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
   import PageState from '$lib/components/PageState.svelte';
+  import { loadNetwork } from '$lib/features/network/lines.svelte';
+  import { mapPosition } from '$lib/features/network/place';
+  import TransitMap from '$lib/features/network/TransitMap.svelte';
   import LinePlate from '$lib/features/timetable/LinePlate.svelte';
   import { PAGE_KINDS } from '$lib/page-kinds';
   import { fetchLines, fetchStops, fetchTrips, withLines } from './data';
@@ -19,8 +23,15 @@
       fetchTrips(signal)
     ]);
     const rows = lineOverviews(lines, trips);
-    return { rows, loose: loose(withLines(stops, lines), rows) };
+    return {
+      rows,
+      loose: loose(withLines(stops, lines), rows),
+      placed: stops.filter((stop) => mapPosition(stop.x, stop.y))
+    };
   });
+
+  // The map draws the same lines the passengers see.
+  $effect(() => void loadNetwork());
 </script>
 
 <svelte:head><title>Administrace | TdA</title></svelte:head>
@@ -40,7 +51,7 @@
 {:else if !network.data}
   <LoadingState label="Načítám přehled" />
 {:else}
-  {@const { rows, loose } = network.data}
+  {@const { rows, loose, placed } = network.data}
   {#if rows.length}
     <div class="sheet">
       <table>
@@ -83,33 +94,54 @@
     <PageState title="Zatím tu není žádná linka" />
   {/if}
 
-  <h2 class="section-title">Ke kontrole</h2>
-  {#if loose.stops.length || loose.lines.length}
-    <dl>
-      {#if loose.stops.length}
-        <dt>Zastávky bez linky</dt>
-        <dd>
-          {#each loose.stops as stop (stop.id)}
-            <a href={resolve('/admin/(app)/stops/[id]', { id: String(stop.id) })}>{stop.name}</a>
-          {/each}
-        </dd>
-      {/if}
-      {#if loose.lines.length}
-        <dt>Linky bez spojů</dt>
-        <dd>
-          {#each loose.lines as line (line.id)}
-            <a class="line" href={resolve('/admin/(app)/lines/[id]', { id: String(line.id) })}>
-              <LinePlate number={line.number} color={line.color} size="sm" label />{line.name}
-            </a>
-          {/each}
-        </dd>
-      {/if}
-    </dl>
-  {:else}
-    <p class="fine">
-      <Check class="size-5" aria-hidden="true" />Každá zastávka má linku a každá linka má spoje.
-    </p>
-  {/if}
+  <div class="below">
+    {#if rows.length || loose.stops.length}
+      <section>
+        <h2 class="section-title">Ke kontrole</h2>
+        {#if loose.stops.length || loose.lines.length}
+          <dl>
+            {#if loose.stops.length}
+              <dt>Zastávky bez linky</dt>
+              <dd>
+                {#each loose.stops as stop (stop.id)}
+                  <a href={resolve('/admin/(app)/stops/[id]', { id: String(stop.id) })}
+                    >{stop.name}</a
+                  >
+                {/each}
+              </dd>
+            {/if}
+            {#if loose.lines.length}
+              <dt>Linky bez spojů</dt>
+              <dd>
+                {#each loose.lines as line (line.id)}
+                  <a
+                    class="line"
+                    href={resolve('/admin/(app)/lines/[id]', { id: String(line.id) })}
+                  >
+                    <LinePlate number={line.number} color={line.color} size="sm" label />{line.name}
+                  </a>
+                {/each}
+              </dd>
+            {/if}
+          </dl>
+        {:else}
+          <p class="fine"><Check aria-hidden="true" />Všechno v pořádku</p>
+        {/if}
+      </section>
+    {/if}
+    <section>
+      <h2 class="section-title">Mapa sítě</h2>
+      <div class="map">
+        <TransitMap
+          compact
+          label="Mapa sítě"
+          stops={placed}
+          legend={false}
+          onselect={(stop) => goto(resolve('/admin/(app)/stops/[id]', { id: String(stop.id) }))}
+        />
+      </div>
+    </section>
+  </div>
 {/if}
 
 <style>
@@ -177,10 +209,36 @@
     color: var(--muted-foreground);
     font-size: var(--fs-base);
   }
+  .below {
+    display: grid;
+    column-gap: 2rem;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .map {
+    --map-ratio: 1;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  /* The table stays the main thing on the page; enlarged, the map takes the whole screen. */
+  @media (min-width: 640px) {
+    .map :global(.transit-map:not(.expanded) :is(.network-map, .placeholder)) {
+      height: 20rem;
+      aspect-ratio: auto;
+    }
+  }
+  @media (min-width: 1100px) {
+    .below:has(section + section) {
+      grid-template-columns: 2fr 3fr;
+    }
+  }
   dl {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.75rem 1.5rem;
+    gap: 0.25rem;
   }
   dt {
     font-weight: var(--weight-strong);
@@ -189,14 +247,24 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 1.25rem;
+    margin-bottom: 0.75rem;
   }
   .fine {
+    flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.625rem;
+    justify-content: center;
+    min-height: clamp(14rem, 30vh, 20rem);
+    font-size: var(--fs-2xl);
+    font-weight: var(--weight-strong);
+    text-align: center;
   }
   .fine :global(svg) {
-    flex: none;
+    width: 8rem;
+    height: 8rem;
+    /* The icon has empty space of its own under the mark. */
+    margin-bottom: -1rem;
     color: var(--status-ok);
   }
   @media (max-width: 639px) {
@@ -225,13 +293,6 @@
       flex-direction: column;
       line-height: 1.35;
       white-space: nowrap;
-    }
-    dl {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.25rem;
-    }
-    dd {
-      margin-bottom: 0.75rem;
     }
   }
   @media (max-width: 379px) {
