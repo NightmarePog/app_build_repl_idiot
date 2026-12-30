@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockBrandAssets } from './fixtures/assets';
 import search from './fixtures/connections-9-15.json' with { type: 'json' };
+import { createStop } from './fixtures/stops';
 
 const stops = [
   { id: 9, name: 'Syntax Square' },
@@ -59,4 +60,22 @@ test('reports a failed search', async ({ page }) => {
   );
   await page.goto('/connections?z=9&do=15');
   await expect(page.getByRole('heading', { name: 'Spojení se nepodařilo vyhledat' })).toBeVisible();
+});
+
+test('text typed before the page comes alive is kept', async ({ page }) => {
+  await page.route('**/api/v1/stops', (r) =>
+    r.fulfill({ json: [createStop(9, { name: 'Syntax Square' })] })
+  );
+  let load = () => {};
+  const scripts = new Promise<void>((resolve) => (load = resolve));
+  await page.route('**/_app/immutable/**/*.js', async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto('/connections', { waitUntil: 'commit' });
+  const from = page.getByRole('main').getByRole('combobox', { name: 'Odkud' });
+  await from.fill('Synt');
+  load();
+  await page.getByRole('option', { name: 'Syntax Square' }).click();
+  await expect(from).toHaveValue('Syntax Square');
 });

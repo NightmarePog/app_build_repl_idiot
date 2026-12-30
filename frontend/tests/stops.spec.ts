@@ -100,6 +100,35 @@ test('lists stops with images and opens a real detail page', async ({ page }, te
   await expect(page.getByRole('article', { name: 'Vybraná zastávka Cejl' })).toBeVisible();
 });
 
+test('the map pages fill the window and never scroll past it', async ({ page }) => {
+  // Long enough to scroll inside the panel, in a low window.
+  await page.route('**/api/v1/stops', (route) =>
+    route.fulfill({
+      json: Array.from({ length: 30 }, (_, i) => ({
+        ...stops[0],
+        id: 100 + i,
+        name: `Zastávka ${i}`
+      }))
+    })
+  );
+  for (const size of [
+    { width: 1915, height: 675 },
+    { width: 1000, height: 500 }
+  ]) {
+    await page.setViewportSize(size);
+    for (const path of ['/', '/stops', '/connections', '/stops/12']) {
+      await page.goto(path);
+      await expect(page.locator('.panel').first()).toBeVisible();
+      await expect
+        .poll(
+          () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+          { message: `${path} at ${size.width}×${size.height}` }
+        )
+        .toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test('map finder selects stops from the list, keyboard and map', async ({ page }) => {
   await page.route('**/api/v1/stops/13', (route) => route.fulfill({ json: stops[1] }));
   await page.setViewportSize({ width: 1280, height: 900 });

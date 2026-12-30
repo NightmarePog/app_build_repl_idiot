@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import { X } from '@lucide/svelte';
   import { motionMs } from '$lib/motion';
@@ -37,10 +37,18 @@
   } = $props();
 
   let input: HTMLInputElement | undefined = $state();
-  let text = $state(untrack(() => stops.find((s) => s.id === value)?.name ?? ''));
+  const initial = untrack(() => stops.find((s) => s.id === value)?.name ?? '');
+  let text = $state(initial);
   let open = $state(false);
   let active = $state(0);
   let typed = $state(false);
+
+  // On a slow connection people type before the page comes alive; that text is kept.
+  onMount(() => {
+    if (text === initial) return;
+    typed = true;
+    open = document.activeElement === input;
+  });
 
   // Follow outside changes (swap, URL, stops arriving) unless the user is mid-typing.
   $effect(() => {

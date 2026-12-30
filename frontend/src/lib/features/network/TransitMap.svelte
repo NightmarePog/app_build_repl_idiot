@@ -74,10 +74,13 @@
     height: 100%;
   }
   .placeholder {
-    aspect-ratio: var(--map-ratio, 600 / 440);
+    height: 100%;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--muted);
+  }
+  .compact .placeholder {
+    height: auto;
   }
   .compact :global(.network-map),
   .compact .placeholder {

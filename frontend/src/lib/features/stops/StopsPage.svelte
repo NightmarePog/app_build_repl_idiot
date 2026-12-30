@@ -55,7 +55,8 @@
   /** A stop, line or trip page, rendered by the route into the panel in place of the lists. */
   let { children }: { children?: Snippet } = $props();
 
-  const networkStopCount = Object.keys(POSITIONS).length;
+  /** The seeded campus size until the list arrives, so the first paint already has a number. */
+  const networkStopCount = $derived(stopsList()?.length ?? Object.keys(POSITIONS).length);
 
   let list = $state<HTMLUListElement>();
 
@@ -830,10 +831,12 @@
     display: grid;
     grid-template-columns: var(--panel-w, 30rem) minmax(0, 1fr);
     height: calc(100dvh - var(--header-h));
-    min-height: 32rem;
+    min-height: 20rem;
     border-bottom: 1px solid var(--border);
   }
   .panel {
+    /* Holds the hidden labels in the list, which would otherwise make the whole page scroll. */
+    position: relative;
     /* Detail pages lay out by the panel's width, not the window's. */
     container-type: inline-size;
     display: flex;
