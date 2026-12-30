@@ -19,6 +19,7 @@
     resource,
     text,
     add,
+    scope,
     head,
     row
   }: {
@@ -33,13 +34,15 @@
     text: (item: T) => string;
     /** The way to a form for a new record. */
     add?: { href: string; label: string };
+    /** Shows only some of the records, and says which. */
+    scope?: { label: string; keep: (item: T) => boolean; all: { href: string; label: string } };
     head: Snippet;
     row: Snippet<[T]>;
   } = $props();
 
   let query = $state('');
   let field: HTMLInputElement | undefined = $state();
-  const all = $derived(resource.data ?? []);
+  const all = $derived((resource.data ?? []).filter((item) => scope?.keep(item) ?? true));
   /** Every word has to match, in any order: "kernel b" finds line B at Kernel Hub. */
   const rows = $derived.by(() => {
     const words = normalize(query).split(/\s+/).filter(Boolean);
@@ -65,6 +68,15 @@
 </div>
 
 <AdminNotice />
+
+{#if scope}
+  <p class="scope">
+    {scope.label}
+    <!-- The section resolved the address. -->
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <a href={scope.all.href}>{scope.all.label}</a>
+  </p>
+{/if}
 
 {#if resource.error}
   <PageState title={`${title} se nepodařilo načíst`} error onretry={resource.retry} />
@@ -122,6 +134,18 @@
   }
   .heading :global(.page-header) {
     margin-bottom: 0;
+  }
+  .scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-bottom: 1rem;
+    font-weight: var(--weight-strong);
+  }
+  .scope a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .tools {
     display: flex;
@@ -209,7 +233,14 @@
     white-space: nowrap;
   }
   .sheet :global(tbody th) {
+    position: relative;
     font-weight: var(--weight-strong);
+  }
+  /* The name of the record can be a single short word; its whole cell opens the form. */
+  .sheet :global(tbody th a::after) {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   tbody tr + tr {
     border-top: 1px solid var(--border);

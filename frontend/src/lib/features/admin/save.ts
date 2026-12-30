@@ -1,6 +1,7 @@
 import { refreshNetwork } from '$lib/features/network/lines.svelte';
 import { refreshStops } from '$lib/features/network/stops-store.svelte';
 import { forgetStop } from '$lib/features/stops/selected-stop';
+import { forgetTrips } from '$lib/features/timetable/trips';
 
 /** One thing the server refused about a record: which field, and why (already in Czech). */
 export type Problem = { field: string; message: string };
@@ -18,6 +19,8 @@ export type Outcome<T, Conflict> =
 /** Why a record was not saved. */
 export type Failure = Exclude<Outcome<unknown, unknown>['kind'], 'done'>;
 
+const ROUTE_CHANGED = 'Trasa má mezitím jiné zastávky, otevřete prosím formulář znovu.';
+
 /** The API answers in English; these are the reasons its validation gives. */
 const REASONS: Record<string, string> = {
   'Is required': 'Toto pole je povinné.',
@@ -31,11 +34,25 @@ const REASONS: Record<string, string> = {
   'Must name at least two stops': 'Trasa musí mít aspoň dvě zastávky.',
   'Must be a number between -1000000 and 1000000': 'Zadejte číslo.',
   'Must be a number': 'Zadejte číslo.',
+  'Is not an existing route': 'Trasa už neexistuje, někdo ji mezitím smazal.',
+  'Is already the start of another trip of this route':
+    'V tuhle dobu už po trase jiný spoj vyjíždí.',
+  'Must be 0 at the first stop': 'Z první zastávky musí autobus odjet ještě před půlnocí.',
+  'Is before the arrival': 'Odjezd je dřív než příjezd.',
+  'Is more than an hour after the arrival': 'Autobus tu stojí přes hodinu.',
+  'Is before the departure from the previous stop':
+    'Příjezd je dřív než odjezd z předchozí zastávky.',
+  'Is more than 2 hours after the previous stop': 'Cesta sem trvá víc než 2 hodiny.',
+  'Must be within 12 hours of the start': 'Celá jízda může trvat nejvýš 12 hodin.',
+  'Is not a stop of this route': ROUTE_CHANGED,
+  'Is not in the order of the route': ROUTE_CHANGED,
+  'Is there more than once': ROUTE_CHANGED,
   'Is required when x is set': 'Zadejte obě souřadnice, nebo žádnou.',
   'Is required when y is set': 'Zadejte obě souřadnice, nebo žádnou.'
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Stop \d+ is missing$/, ROUTE_CHANGED],
   [/^Must be at most (\d+) characters long$/, 'Text může mít nejvýš $1 znaků.'],
   [/^Line \d+ does not exist$/, 'Linka už neexistuje, někdo ji mezitím smazal.'],
   [/^Stop \d+ does not exist$/, 'Některá zastávka už neexistuje, někdo ji mezitím smazal.'],
@@ -66,6 +83,7 @@ export async function save<T, Conflict = unknown>(
   if (response?.ok) {
     // Passenger pages opened next must not show what they remember from before the change.
     forgetStop();
+    forgetTrips();
     void refreshStops();
     void refreshNetwork();
     return { kind: 'done', data: data as T };

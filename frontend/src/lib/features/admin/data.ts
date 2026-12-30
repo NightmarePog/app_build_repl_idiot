@@ -2,9 +2,11 @@ import {
   getLine,
   getLines,
   getStops,
+  getTrip,
   listLineTrips,
   type LineDetail,
   type Stop,
+  type TripDetail,
   type TripSummary
 } from '$lib/api/generated';
 import { ResourceError, unwrap } from '$lib/api/resource.svelte';
@@ -33,6 +35,12 @@ export async function fetchLine(id: string, signal: AbortSignal): Promise<LineWi
     unwrap(listLineTrips({ path: { lineId: Number(id) }, signal }))
   ]);
   return { line, trips };
+}
+
+/** One trip as it is now; passenger pages may still remember an older timetable. */
+export async function fetchTrip(id: string, signal: AbortSignal): Promise<TripDetail> {
+  if (!/^\d{1,15}$/.test(id)) throw new ResourceError('missing');
+  return unwrap(getTrip({ path: { tripId: Number(id) }, signal }));
 }
 
 /** Every trip of every line, in the order they leave. */

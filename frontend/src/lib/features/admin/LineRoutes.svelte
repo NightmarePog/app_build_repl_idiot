@@ -33,7 +33,11 @@
             {@const count = tripsOf(route)}
             <p>
               {czechCount(route.stops.length, 'zastávka', 'zastávky', 'zastávek')},
-              {count ? czechCount(count, 'spoj', 'spoje', 'spojů') : 'zatím bez spojů'}
+              <a
+                href={withQuery(resolve(count ? '/admin/trips' : '/admin/trips/new'), {
+                  trasa: route.id
+                })}>{count ? czechCount(count, 'spoj', 'spoje', 'spojů') : 'přidat spoj'}</a
+              >
             </p>
           {/if}
         </header>
@@ -131,6 +135,11 @@
   }
   h3 span {
     font-weight: var(--weight-semibold);
+  }
+  header a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   header p,
   .none,

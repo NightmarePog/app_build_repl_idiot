@@ -14,7 +14,7 @@
   import { mapPosition } from '$lib/features/network/place';
   import { streetPath } from '$lib/features/network/street-path';
   import TransitMap from '$lib/features/network/TransitMap.svelte';
-  import { lineDirectionHref } from '$lib/links';
+  import { lineDirectionHref, withQuery } from '$lib/links';
   import { czechCount } from '$lib/plural';
   import { Button } from '$lib/ui/button';
   import AdminForm from './AdminForm.svelte';
@@ -152,7 +152,8 @@
       <p>
         <strong>Zastávky a jejich pořadí zatím nejde změnit.</strong>
         Po trase jezdí {czechCount(trips, 'spoj', 'spoje', 'spojů')} a jízdní řády by přestaly platit.
-        Nejdřív spoje této trasy smažte v části <a href={resolve('/admin/trips')}>Spoje</a>.
+        Nejdřív smažte
+        <a href={withQuery(resolve('/admin/trips'), { trasa: route?.id })}>spoje této trasy</a>.
       </p>
     </div>
   {/if}

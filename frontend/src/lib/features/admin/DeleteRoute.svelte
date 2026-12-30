@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { deleteRoute, type LineRoute } from '$lib/api/generated';
+  import { withQuery } from '$lib/links';
   import { czechCount } from '$lib/plural';
   import DeleteRecord from './DeleteRecord.svelte';
 
@@ -35,7 +36,8 @@
     <p>
       Po trase směr {route.direction}
       {trips ? `jezdí ${czechCount(trips, 'spoj', 'spoje', 'spojů')}` : 'ještě jezdí spoje'}. Smažte
-      je v části <a href={resolve('/admin/trips')}>Spoje</a>, potom půjde smazat i trasa.
+      je v části <a href={withQuery(resolve('/admin/trips'), { trasa: route.id })}>Spoje</a>, potom
+      půjde smazat i trasa.
     </p>
   {/snippet}
 </DeleteRecord>
