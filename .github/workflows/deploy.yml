@@ -85,6 +85,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm api:check
           pnpm test:api
+          pnpm test:unit
           pnpm lint
           pnpm check
 
