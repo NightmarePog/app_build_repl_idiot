@@ -13,7 +13,8 @@
     TrainFront,
     TramFront
   } from '@lucide/svelte';
-  import { getLine, type LineDetail, type LineRoute } from '$lib/api/generated';
+  import { getLine, type LineRoute } from '$lib/api/generated';
+  import { createResource, ResourceError, unwrap } from '$lib/api/resource.svelte';
   import PageState from '$lib/components/PageState.svelte';
   import LoadingState from '$lib/components/LoadingState.svelte';
   import { goto } from '$app/navigation';
@@ -33,37 +34,19 @@
 
   let { id }: { id: string } = $props();
 
-  let line = $state<LineDetail | null>(null);
-  let failure = $state<'missing' | 'unavailable' | null>(null);
-  let attempt = $state(0);
-
-  $effect(() => {
-    const lineId = Number(id);
-    void attempt;
-    // Known from the network load: show it now, the request below refreshes it.
-    line = lineDetail(lineId);
-    failure = null;
-    if (!Number.isSafeInteger(lineId) || lineId < 1) {
-      failure = 'missing';
-      return;
-    }
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const { data, response } = await getLine({
-          path: { id: lineId },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
-        });
-        if (controller.signal.aborted) return;
-        if (response?.status === 404) failure = 'missing';
-        else if (data) line = data;
-        else failure = 'unavailable';
-      } catch {
-        if (!controller.signal.aborted) failure = 'unavailable';
-      }
-    })();
-    return () => controller.abort();
-  });
+  const resource = createResource(
+    (signal) => {
+      const lineId = Number(id);
+      return Number.isSafeInteger(lineId) && lineId > 0
+        ? unwrap(getLine({ path: { id: lineId }, signal }))
+        : Promise.reject(new ResourceError('missing'));
+    },
+    () => id,
+    { live: true }
+  );
+  /** Known from the network load until the line itself arrives. */
+  const line = $derived(resource.data ?? lineDetail(Number(id)));
+  const failure = $derived(resource.error);
 
   // Step-free access comes from the stops API; the route only carries names and ids.
   $effect(() => {
@@ -216,7 +199,7 @@
       title={failure === 'missing' ? 'Linka nebyla nalezena' : 'Linku se nepodařilo načíst'}
       headingLevel={1}
       error={failure === 'unavailable'}
-      onretry={failure === 'unavailable' ? () => attempt++ : undefined}
+      onretry={failure === 'unavailable' ? resource.retry : undefined}
       href={failure === 'missing' ? linesHref() : undefined}
       linkLabel="Přehled linek"
     />

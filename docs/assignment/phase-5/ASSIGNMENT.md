@@ -1,6 +1,6 @@
 # Phase 5: Administration (Tour de App assignment, verbatim)
 
-Attachments: `phase-5-auth.openapi.yaml`, `phase-5-stops.openapi.yaml`, `phase-5-lines-routes.openapi.yaml` (binding contracts). The other tasks of this phase unlock after these.
+Attachments: `phase-5-auth.openapi.yaml`, `phase-5-stops.openapi.yaml`, `phase-5-lines-routes.openapi.yaml`, `phase-5-trips.openapi.yaml` (binding contracts).
 
 ## Administrator Account (task-44)
 
@@ -138,3 +138,32 @@ Rules:
 - Reject invalid data with a `400 Bad Request` and a message explaining what is wrong. In such cases, nothing must be saved to the database.
 - Deleting a connection also deletes its schedule and returns a `204 No Content` response. A nonexistent connection returns a `404 Not Found` response.
 - A deleted connection must no longer appear in the list of connections for the line or in the departures from stops.
+
+## Schedule Management (task-47, frontend)
+
+“A connection without a schedule is just a wish.”
+
+In the administration section, allow users to create, edit, and delete connections.
+
+- The administrator selects a line and route, and the form displays all stops on the route in the correct order.
+- For each stop, the administrator enters the arrival and departure times.
+- The form must support connections that cross midnight.
+- Errors returned by the API (e.g., times are in reverse order) should be displayed for the specific stop.
+- The administrator must confirm the deletion of a route. After deletion, the route disappears from the line overview and from the departures at the stops.
+
+After changing the selected route, the form displays the stops on the new route in their order. For connections that cross midnight, it must be clear - even after saving and reopening the form - that the time `00:04` following `23:58` belongs to the next day.
+
+## The Campus Under the Administrator's Control (task-53)
+
+Hilbert’s Diary · First Day in My New Position
+
+“We’ll need a stop for the new line. Before I put it into service, I’ll run through the entire process as a test. I’ll create the stop, route a test line through it, and add the first service. Then I’ll check to see if passengers can find it. Finally, I’ll delete the test data and verify that nothing from it remains in the timetable.”
+
+Follow the same scenario in the admin panel:
+
+- Log in as an administrator and create a test stop.
+- Create a route that passes through this stop.
+- Add a service with a schedule to the route.
+- In the public section, find the new route in the list of routes, open the service details, and verify that the service appears among the departures from the test stop.
+- Delete the service and verify that it has disappeared from both the route’s service list and the stop’s departure schedule. Then, delete the route, line, and stop one by one, and verify that passengers can no longer find the deleted data in the public section.
+- Log out and verify that, without logging in, it is not possible to modify data via the administration panel or by making a direct API request.

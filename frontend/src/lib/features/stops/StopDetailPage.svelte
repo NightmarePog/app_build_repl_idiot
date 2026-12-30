@@ -1,57 +1,30 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { getStop, type Stop } from '$lib/api/generated';
+  import { getStop } from '$lib/api/generated';
+  import { createResource, ResourceError, unwrap } from '$lib/api/resource.svelte';
   import StopDetails from './StopDetails.svelte';
   import PageState from '$lib/components/PageState.svelte';
   import LoadingState from '$lib/components/LoadingState.svelte';
   import BackLink from '$lib/components/BackLink.svelte';
-  import { forgetStop, rememberStop, selectedStop } from './selected-stop';
+  import { rememberStop, selectedStop } from './selected-stop';
 
   let { id }: { id: string } = $props();
 
-  let stop = $state<Stop | null>(untrack(() => selectedStop(Number(id))));
-  let failure = $state<'missing' | 'unavailable' | null>(null);
-  let attempt = $state(0);
-
-  $effect(() => {
-    const stopId = Number(id);
-    void attempt;
-    stop = selectedStop(stopId);
-    failure = null;
-    if (!Number.isSafeInteger(stopId) || stopId < 1) {
-      failure = 'missing';
-      return;
-    }
-    const controller = new AbortController();
-    async function loadStop() {
-      try {
-        const { data, response } = await getStop({
-          path: { id: stopId },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
-        });
-        if (controller.signal.aborted) return;
-        if (response?.status === 404) failure = 'missing';
-        else if (data) {
-          stop = data;
-          rememberStop(data);
-        } else failure = 'unavailable';
-        if (failure) {
-          forgetStop(stopId);
-          stop = null;
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          failure = 'unavailable';
-          forgetStop(stopId);
-          stop = null;
-        }
-      }
-    }
-    void loadStop();
-    return () => controller.abort();
-  });
+  const resource = createResource(
+    async (signal) => {
+      const stopId = Number(id);
+      if (!Number.isSafeInteger(stopId) || stopId < 1) throw new ResourceError('missing');
+      const stop = await unwrap(getStop({ path: { id: stopId }, signal }));
+      rememberStop(stop);
+      return stop;
+    },
+    () => id,
+    { live: true }
+  );
+  /** Known from the list or the last visit until the stop itself arrives. */
+  const stop = $derived(resource.data ?? selectedStop(Number(id)));
+  const failure = $derived(resource.error);
 </script>
 
 <svelte:head>
@@ -66,7 +39,7 @@
     title={failure === 'missing' ? 'Zastávka nebyla nalezena' : 'Zastávku se nepodařilo načíst'}
     headingLevel={1}
     error
-    onretry={failure === 'unavailable' ? () => attempt++ : undefined}
+    onretry={failure === 'unavailable' ? resource.retry : undefined}
   />
 {:else if stop}
   <StopDetails {stop} />

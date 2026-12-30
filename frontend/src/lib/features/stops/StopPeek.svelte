@@ -20,7 +20,8 @@
   const SHOWN = 3;
   const board = createResource(
     (signal) => unwrap(listStopDepartures({ path: { stopId: stop.id }, signal })),
-    () => stop.id
+    () => stop.id,
+    { live: true }
   );
   $effect(() => clock.subscribe());
 

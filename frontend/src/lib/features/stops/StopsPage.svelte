@@ -29,9 +29,9 @@
     linesOf,
     LINE_IDS,
     LINES,
-    loadNetwork,
     networkFailed,
     networkReady,
+    refreshNetwork,
     POSITIONS,
     type LineId
   } from '$lib/features/network/lines.svelte';
@@ -535,7 +535,7 @@
         {#if view === 'lines' || (view === 'all' && shownLines.length > 0)}
           {#if view === 'all'}<h2 class="group-title">Linky</h2>{/if}
           {#if networkFailed()}
-            <PageState title="Linky se nepodařilo načíst" error onretry={() => loadNetwork(true)} />
+            <PageState title="Linky se nepodařilo načíst" error onretry={() => refreshNetwork()} />
           {:else if !networkReady()}
             <LoadingState label="Načítáme linky…" />
           {:else if LINE_IDS.length === 0}

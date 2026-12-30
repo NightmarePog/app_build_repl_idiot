@@ -23,7 +23,8 @@
 
   const board = createResource(
     (signal) => unwrap(listStopDepartures({ path: { stopId }, signal })),
-    () => stopId
+    () => stopId,
+    { live: true }
   );
   const departures = $derived(board.data);
 

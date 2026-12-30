@@ -1,10 +1,15 @@
+import { untrack } from 'svelte';
+import { onReturn } from './returning';
+
 /**
  * One fetch pattern for every page: abort on change, 10 s timeout, retry, and a typed failure.
  * `load` throws a `ResourceError` ('missing' for a 404 or a 400 bad id, anything else
  * 'unavailable'); `unwrap`
  * does that mapping for a generated SDK call. While a retry loads, the previous data stays on
  * screen (`loading` is true). When `key` changes (another trip, another line) the old data is
- * dropped at once, so a page never shows the previous record under the new id.
+ * dropped at once, so a page never shows the previous record under the new id. A `live` resource
+ * also loads again when somebody comes back to the window; that shows nothing unless it succeeds
+ * or the record is gone.
  */
 export class ResourceError extends Error {
   constructor(readonly kind: 'missing' | 'unavailable') {
@@ -23,13 +28,23 @@ export async function unwrap<T>(call: Promise<{ data?: T; response?: Response }>
 
 export function createResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  key: () => unknown = () => null
+  key: () => unknown = () => null,
+  { live = false } = {}
 ) {
   let data = $state<T | null>(null);
   let error = $state<'missing' | 'unavailable' | null>(null);
   let loading = $state(true);
   let attempt = $state(0);
   let lastKey: unknown = undefined;
+  let quietly = false;
+
+  if (live)
+    $effect(() =>
+      onReturn(() => {
+        quietly = true;
+        attempt++;
+      })
+    );
 
   $effect(() => {
     void attempt;
@@ -38,8 +53,12 @@ export function createResource<T>(
       data = null;
       lastKey = current;
     }
-    loading = true;
-    error = null;
+    const quiet = quietly && untrack(() => data) !== null;
+    quietly = false;
+    if (!quiet) {
+      loading = true;
+      error = null;
+    }
     const controller = new AbortController();
     load(AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]))
       .then((value) => {
@@ -47,8 +66,10 @@ export function createResource<T>(
       })
       .catch((cause) => {
         if (controller.signal.aborted) return;
+        const kind = cause instanceof ResourceError ? cause.kind : 'unavailable';
+        if (quiet && kind === 'unavailable') return;
         data = null;
-        error = cause instanceof ResourceError ? cause.kind : 'unavailable';
+        error = kind;
       })
       .finally(() => {
         if (!controller.signal.aborted) loading = false;

@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { listLineTrips, type TripDetail } from '$lib/api/generated';
 import { createResource, unwrap } from '$lib/api/resource.svelte';
@@ -11,15 +12,18 @@ import { tripDetail } from './trips';
 export function createLineTimetable(lineId: () => number) {
   const summaries = createResource(
     (signal) => unwrap(listLineTrips({ path: { lineId: lineId() }, signal })),
-    lineId
+    lineId,
+    { live: true }
   );
   const details = new SvelteMap<number, TripDetail>();
   const failed = new SvelteSet<number>();
 
   $effect(() => {
     const list = summaries.data;
-    details.clear();
     failed.clear();
+    // Times of trips still in the list stay until they arrive again.
+    const listed = (id: number) => !!list?.some((trip) => trip.id === id);
+    for (const id of untrack(() => [...details.keys()])) if (!listed(id)) details.delete(id);
     if (!list) return;
     const controller = new AbortController();
     for (const trip of list) {

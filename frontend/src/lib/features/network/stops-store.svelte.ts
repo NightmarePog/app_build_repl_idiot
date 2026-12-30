@@ -24,7 +24,8 @@ export function loadStops(signal?: AbortSignal): Promise<void> {
   return request(signal);
 }
 
-function request(signal?: AbortSignal): Promise<void> {
+/** `quiet` keeps the list there is when no other one arrives. */
+function request(signal?: AbortSignal, quiet = false): Promise<void> {
   const asked = generation;
   failed = false;
   const answer = getStops({
@@ -35,11 +36,12 @@ function request(signal?: AbortSignal): Promise<void> {
   })
     .then(({ data }) => {
       if (asked !== generation) return;
+      if (JSON.stringify(data) === JSON.stringify(stops)) return;
       placeStops(data);
       stops = data;
     })
     .catch(() => {
-      if (asked !== generation || signal?.aborted) return;
+      if (asked !== generation || signal?.aborted || quiet) return;
       failed = true;
       stops = null;
     })
@@ -51,11 +53,11 @@ function request(signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * After a change in the administration: passenger pages opened next show the new stops. The old
+ * After a change in the administration, or quietly when somebody comes back to the window. The old
  * list stays until the new one arrives.
  */
-export function refreshStops(): Promise<void> {
+export function refreshStops(quiet = false): Promise<void> {
   if (!stops && !pending) return Promise.resolve();
   generation++;
-  return request();
+  return request(undefined, quiet && !!stops);
 }

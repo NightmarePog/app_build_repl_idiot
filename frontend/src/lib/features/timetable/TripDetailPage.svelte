@@ -54,7 +54,8 @@
       if (tripId === null) return Promise.reject(new ResourceError('missing'));
       return tripDetail(tripId, signal);
     },
-    () => id
+    () => id,
+    { live: true }
   );
   const trip = $derived(resource.data ?? knownTrip(idOf(id)));
   const failure = $derived(resource.error);
@@ -65,7 +66,8 @@
       trip
         ? unwrap(listLineTrips({ path: { lineId: trip.line.id }, signal }))
         : Promise.reject(new ResourceError('missing')),
-    () => trip?.line.id
+    () => trip?.line.id,
+    { live: true }
   );
   const rank = $derived(trip && lineTrips.data ? dayRank(lineTrips.data, trip) : null);
 

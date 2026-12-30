@@ -90,14 +90,19 @@ function apply(details: LineDetail[]) {
 let generation = 0;
 
 /** Fetches the network once; later calls reuse the result or the request in flight. */
-export function loadNetwork(force = false): Promise<void> {
+export function loadNetwork(): Promise<void> {
   if (!browser) return Promise.resolve();
   if (pending) return pending;
-  if (status === 'ready' && !force) return Promise.resolve();
-  status = 'loading';
+  if (status === 'ready') return Promise.resolve();
+  return request();
+}
+
+/** `quiet` keeps the network there is until another one arrives, also when none does. */
+function request(quiet = false): Promise<void> {
+  if (!quiet) status = 'loading';
   const signal = AbortSignal.timeout(10_000);
   const asked = generation;
-  const request = (async () => {
+  const answer = (async () => {
     try {
       const { data } = await getLines({ throwOnError: true, signal });
       // The list carries no routes; there are only a handful of lines, so fetch details together.
@@ -112,24 +117,24 @@ export function loadNetwork(force = false): Promise<void> {
         })
       );
       if (asked !== generation) return;
-      apply(details);
+      // The same network again must not make the map draw it anew.
+      if (JSON.stringify(details) !== JSON.stringify([...DETAILS.values()])) apply(details);
       status = 'ready';
     } catch {
-      if (asked === generation) status = 'failed';
+      if (asked === generation && !quiet) status = 'failed';
     } finally {
       if (asked === generation) pending = null;
     }
   })();
-  pending = request;
-  return request;
+  pending = answer;
+  return answer;
 }
 
-/** After a change in the administration: passenger pages opened next show the new network. */
-export function refreshNetwork(): Promise<void> {
+/** After a change in the administration, or quietly when somebody comes back to the window. */
+export function refreshNetwork(quiet = false): Promise<void> {
   if (status === 'idle') return Promise.resolve();
   generation++;
-  pending = null;
-  return loadNetwork(true);
+  return request(quiet && status === 'ready');
 }
 
 /**

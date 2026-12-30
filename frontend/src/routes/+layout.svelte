@@ -16,12 +16,15 @@
     LINE_IDS,
     linesOf,
     loadNetwork,
+    refreshNetwork,
     type LineId
   } from '$lib/features/network/lines.svelte';
-  import { loadStops, stopsList } from '$lib/features/network/stops-store.svelte';
+  import { watchReturns } from '$lib/api/returning';
+  import { loadStops, refreshStops, stopsList } from '$lib/features/network/stops-store.svelte';
   import { listLineTrips, type TripSummary } from '$lib/api/generated';
   import { plannerHref } from '$lib/features/planner/planner';
-  import { rememberStop } from '$lib/features/stops/selected-stop';
+  import { forgetStop, rememberStop } from '$lib/features/stops/selected-stop';
+  import { forgetTrips } from '$lib/features/timetable/trips';
   import { isAdminView, isMapView } from '$lib/links';
   import { mapSearch } from '$lib/map-search.svelte';
   let { children } = $props();
@@ -33,6 +36,15 @@
   $effect(() => {
     if (!isAdminView(page.url.pathname)) void loadNetwork();
   });
+
+  $effect(() =>
+    watchReturns(() => {
+      forgetStop();
+      forgetTrips();
+      void refreshStops(true);
+      void refreshNetwork(true);
+    })
+  );
 
   // Same-document view transitions: the line plate morphs from the line sheet into the trip
   // ticket. Skipped where unsupported and for reduced motion.
