@@ -7,10 +7,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 
-/** Reads stay public; every request that can change data needs the admin key as a Bearer token. */
+/**
+ * Reads stay public; every request that can change data needs the admin key or an administrator's
+ * login token as a Bearer token. Only logging in itself is open.
+ */
 @Component
 public class AdminApiKeyPolicy {
-  public static final String SCHEME = "Bearer";
+  public static final String LOGIN_PATH = "/auth/login";
   private static final Set<HttpMethod> PUBLIC =
       Set.of(HttpMethod.GET, HttpMethod.HEAD, HttpMethod.OPTIONS);
 
@@ -23,14 +26,13 @@ public class AdminApiKeyPolicy {
     this.key = key.getBytes(StandardCharsets.UTF_8);
   }
 
-  public static boolean requiresAdminKey(HttpMethod method) {
-    return !PUBLIC.contains(method);
+  public static boolean requiresAdminKey(HttpMethod method, String path) {
+    return !PUBLIC.contains(method) && !LOGIN_PATH.equals(path);
   }
 
   public boolean authorizes(String authorization) {
-    if (authorization == null) return false;
-    var parts = authorization.trim().split("\\s+", 2);
-    if (parts.length != 2 || !parts[0].equalsIgnoreCase(SCHEME)) return false;
-    return MessageDigest.isEqual(key, parts[1].getBytes(StandardCharsets.UTF_8));
+    return BearerToken.from(authorization)
+        .map(token -> MessageDigest.isEqual(key, token.getBytes(StandardCharsets.UTF_8)))
+        .orElse(false);
   }
 }

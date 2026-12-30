@@ -20,6 +20,7 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/app
       POSTGRES_USER: app
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SESSION_TTL: ${SESSION_TTL:-8h}
     depends_on:
       postgres:
         condition: service_healthy

@@ -74,10 +74,14 @@ Data PostgreSQL zůstávají ve svazku `postgres_data` i po odstranění kontejn
 **Přepínač `-v` u `docker compose down` smaže i databázová data.** Změna hesla
 v `.env` sama nezmění heslo v již vytvořené databázi.
 
-Čtení přes API (`GET`) je veřejné. Operace `POST`, `PUT` a `DELETE` vyžadují
-administrátorský klíč v hlavičce `Authorization: Bearer <klíč>`; bez něj vrací API
-`401 Unauthorized`. Výchozí klíč ze zadání je v `backend/src/main/resources/application.yaml`
+Čtení přes API (`GET`) je veřejné. Operace `POST`, `PUT` a `DELETE` vyžadují hlavičku
+`Authorization: Bearer <token>`; bez ní vrací API `401 Unauthorized`. Token vydá
+`POST /api/v1/auth/login` a platí 8 hodin (proměnná `SESSION_TTL`). Zatím funguje i původní
+administrátorský klíč ze zadání, který je v `backend/src/main/resources/application.yaml`
 a lze jej přepsat proměnnou prostředí `ADMIN_API_KEY`.
+
+Administrace je na [/admin](http://localhost:8080/admin). Účet `admin` s heslem ze zadání vytvoří
+migrace `V24__seed_admin` při prvním startu; v databázi je uložený jen bcrypt hash.
 
 Compose zpřístupňuje aplikaci přes HTTP na portu `8080`; HTTPS zde není nastavené.
 Konfigurace pro Tour de Cloud je v souboru [tourdeapp.yaml](tourdeapp.yaml)

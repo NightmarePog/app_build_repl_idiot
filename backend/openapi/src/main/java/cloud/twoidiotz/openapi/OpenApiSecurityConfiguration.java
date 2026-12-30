@@ -29,7 +29,7 @@ public class OpenApiSecurityConfiguration {
                 new SecurityScheme()
                     .type(SecurityScheme.Type.HTTP)
                     .scheme("bearer")
-                    .description("Admin API key"));
+                    .description("Access token from `POST /auth/login`, or the admin API key"));
   }
 
   @Bean
@@ -45,11 +45,15 @@ public class OpenApiSecurityConfiguration {
   }
 
   private static boolean requiresAdminKey(HandlerMethod handler) {
-    return Optional.ofNullable(handler.getMethodAnnotation(RequestMapping.class))
-        .map(RequestMapping::method)
-        .stream()
-        .flatMap(Arrays::stream)
-        .map(RequestMethod::asHttpMethod)
-        .anyMatch(AdminApiKeyPolicy::requiresAdminKey);
+    return Optional.ofNullable(handler.getMethodAnnotation(RequestMapping.class)).stream()
+        .flatMap(
+            mapping ->
+                Arrays.stream(mapping.method())
+                    .map(RequestMethod::asHttpMethod)
+                    .flatMap(
+                        method ->
+                            Arrays.stream(mapping.path())
+                                .map(path -> AdminApiKeyPolicy.requiresAdminKey(method, path))))
+        .anyMatch(Boolean::booleanValue);
   }
 }

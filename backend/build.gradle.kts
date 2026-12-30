@@ -42,6 +42,7 @@ dependencies {
   implementation(libs.postgresql)
   implementation(libs.spring.web)
   implementation(libs.spring.validation)
+  implementation(libs.spring.security.crypto)
   implementation(libs.swagger.annotations)
   implementation(libs.jackson2.databind)
   testImplementation(libs.spring.test)

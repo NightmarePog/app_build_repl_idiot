@@ -1,0 +1,168 @@
+openapi: 3.1.0
+
+info:
+  title: Think different Transit API – Phase 5 Authentication
+  version: 1.0.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    Administrator login introduced in phase 5.
+
+    The shared administrator API key from phases 2 and 3 is no longer valid.
+    Every operation that modifies data (`POST`, `PUT`, `DELETE` on stops,
+    lines, routes and trips) requires the access token returned by
+    `POST /auth/login`, sent as `Authorization: Bearer <token>`.
+    Read operations (`GET`) stay public.
+
+    The token format (e.g. JWT or an opaque session token) is up to you,
+    but its validity must be limited in time.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Auth
+    description: Administrator login
+
+paths:
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Log in as administrator
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Missing or malformed username or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: >
+            Wrong username or password. The response must be identical in both
+            cases so it does not reveal which one was wrong.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Invalid username or password
+
+  /auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get the logged-in user
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The user the token belongs to
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >
+        Access token returned by `POST /api/v1/auth/login`.
+        Send it in the Authorization header as `Bearer <token>`.
+
+  responses:
+    Unauthorized:
+      description: Missing, invalid or expired access token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Unauthorized
+
+  schemas:
+    LoginInput:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          examples:
+            - admin
+        password:
+          type: string
+          minLength: 1
+          format: password
+          examples:
+            - Th1nk_D1ff3r3nt_Ac4d3my
+
+    LoginResponse:
+      type: object
+      required:
+        - token
+        - token_type
+        - expires_in
+      properties:
+        token:
+          type: string
+          minLength: 1
+          description: Access token for the `Authorization` header.
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          minimum: 1
+          description: Number of seconds until the token expires.
+          examples:
+            - 3600
+
+    User:
+      type: object
+      description: Never contains the password or its hash.
+      required:
+        - id
+        - username
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+        username:
+          type: string
+          examples:
+            - admin
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          examples:
+            - Unauthorized

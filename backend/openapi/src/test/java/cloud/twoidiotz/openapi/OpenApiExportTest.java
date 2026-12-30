@@ -213,6 +213,54 @@ class OpenApiExportTest {
     }
   }
 
+  /** The login paths must match the binding contract in docs/assignment/phase-5. */
+  @Test
+  @SuppressWarnings("unchecked")
+  void matchesPhaseFiveContract() throws Exception {
+    var docs =
+        HttpClient.newHttpClient()
+            .send(
+                HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + contextPath + "/v3/api-docs"))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+    var generated = JsonMapper.builder().build().readTree(docs.body());
+    Map<String, Object> binding;
+    try (var input =
+        Files.newInputStream(Path.of("../docs/assignment/phase-5/phase-5-auth.openapi.yaml"))) {
+      binding = new org.yaml.snakeyaml.Yaml().load(input);
+    }
+    var paths = (Map<String, Map<String, Map<String, Object>>>) binding.get("paths");
+    for (var path : paths.entrySet()) {
+      for (var operation : path.getValue().entrySet()) {
+        var name = operation.getKey() + " " + path.getKey();
+        var actual = generated.get("paths").get(path.getKey()).get(operation.getKey());
+        assertEquals(
+            operation.getValue().get("operationId"), actual.get("operationId").asString(), name);
+        assertEquals(
+            ((Map<String, Object>) operation.getValue().get("responses")).keySet(),
+            Set.copyOf(actual.get("responses").propertyNames()),
+            name);
+        var secured = !((java.util.List<?>) operation.getValue().get("security")).isEmpty();
+        assertEquals(secured, actual.has("security"), name);
+      }
+    }
+    var schemas =
+        (Map<String, Map<String, Object>>)
+            ((Map<String, Object>) binding.get("components")).get("schemas");
+    for (var name : schemas.keySet()) {
+      var expected = flatten(schemas, schemas.get(name));
+      var actual = generated.get("components").get("schemas").get(name);
+      assertNotNull(actual, name);
+      assertEquals(
+          expected.get("required"),
+          actual.get("required").valueStream().map(n -> n.asString()).collect(Collectors.toSet()),
+          name);
+      assertEquals(
+          expected.get("properties"), Set.copyOf(actual.get("properties").propertyNames()), name);
+    }
+  }
+
   /** Required and property names of a binding schema, with allOf parts and $refs merged. */
   @SuppressWarnings("unchecked")
   private static Map<String, Set<String>> flatten(

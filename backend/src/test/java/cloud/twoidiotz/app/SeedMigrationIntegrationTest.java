@@ -192,6 +192,31 @@ class SeedMigrationIntegrationTest {
         });
   }
 
+  @Test
+  void adminAccountIsCreatedOnceAndNeverReset() throws Exception {
+    withSchema(
+        (connection, schema) -> {
+          flyway(schema, "24").migrate();
+          assertEquals(
+              1, number(connection, "SELECT count(*) FROM users WHERE username = 'admin'"));
+          var changed = "$2a$12$" + "x".repeat(53);
+          try (var sql = connection.createStatement()) {
+            sql.execute("UPDATE users SET password_hash = '" + changed + "'");
+            // A password that is not a bcrypt hash can never reach the table.
+            assertThrows(
+                java.sql.SQLException.class,
+                () -> sql.execute("INSERT INTO users (username, password_hash) VALUES ('x', 'y')"));
+          }
+          assertEquals(0, flyway(schema, "24").migrate().migrationsExecuted);
+          assertEquals(
+              1,
+              number(
+                  connection,
+                  "SELECT count(*) FROM users WHERE password_hash = '" + changed + "'"));
+          assertEquals(1, number(connection, "SELECT count(*) FROM users"));
+        });
+  }
+
   private Flyway flyway(String schema, String target) {
     return Flyway.configure()
         .dataSource(dataSource)
