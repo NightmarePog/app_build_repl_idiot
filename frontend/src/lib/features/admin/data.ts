@@ -8,11 +8,14 @@ import {
   type TripSummary
 } from '$lib/api/generated';
 import { unwrap } from '$lib/api/resource.svelte';
+import { placeStops } from '$lib/features/network/lines.svelte';
 import { minutesOf } from '$lib/features/timetable/time';
 
 /** Fresh data for the administration; the passenger pages keep their own shared copies. */
-export function fetchStops(signal: AbortSignal): Promise<Stop[]> {
-  return unwrap(getStops({ signal }));
+export async function fetchStops(signal: AbortSignal): Promise<Stop[]> {
+  const stops = await unwrap(getStops({ signal }));
+  placeStops(stops);
+  return stops;
 }
 
 export async function fetchLines(signal: AbortSignal): Promise<LineDetail[]> {

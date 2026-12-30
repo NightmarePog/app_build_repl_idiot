@@ -90,7 +90,7 @@
         <dt>Zastávky bez linky</dt>
         <dd>
           {#each loose.stops as stop (stop.id)}
-            <a href={resolve('/(map)/stops/[id]', { id: String(stop.id) })}>{stop.name}</a>
+            <a href={resolve('/admin/(app)/stops/[id]', { id: String(stop.id) })}>{stop.name}</a>
           {/each}
         </dd>
       {/if}

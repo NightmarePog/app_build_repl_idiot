@@ -17,6 +17,7 @@ export function selectedStop(id: number): Stop | null {
   return stopsList()?.find((stop) => stop.id === id) ?? null;
 }
 
-export function forgetStop(id: number) {
-  if (selected?.id === id) selected = null;
+/** Without an id: whatever is remembered may have been changed in the administration. */
+export function forgetStop(id?: number) {
+  if (id === undefined || selected?.id === id) selected = null;
 }

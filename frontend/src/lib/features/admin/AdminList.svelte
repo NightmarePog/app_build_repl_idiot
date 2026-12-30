@@ -1,12 +1,14 @@
 <script lang="ts" generics="T extends { id: number }">
-  import type { Snippet } from 'svelte';
-  import { Search, X } from '@lucide/svelte';
+  import { onDestroy, type Snippet } from 'svelte';
+  import { CircleCheck, Plus, Search, X } from '@lucide/svelte';
   import type { createResource } from '$lib/api/resource.svelte';
   import LoadingState from '$lib/components/LoadingState.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
   import PageState from '$lib/components/PageState.svelte';
   import { normalize } from '$lib/features/stops/filter';
   import { PAGE_KINDS } from '$lib/page-kinds';
+  import { Button } from '$lib/ui/button';
+  import { announce, currentNotice } from './notice.svelte';
 
   /** One administration section: heading, search and a table, with its loading and error states. */
   let {
@@ -16,7 +18,7 @@
     empty,
     resource,
     text,
-    key,
+    add,
     head,
     row
   }: {
@@ -29,11 +31,15 @@
     resource: ReturnType<typeof createResource<T[]>>;
     /** What the search looks in. */
     text: (item: T) => string;
-    /** Explains symbols used in the table, shown right above it. */
-    key?: Snippet;
+    /** The way to a form for a new record. */
+    add?: { href: string; label: string };
     head: Snippet;
     row: Snippet<[T]>;
   } = $props();
+
+  /** What the administrator just did, e.g. saved a record from this list. */
+  const notice = $derived(currentNotice());
+  onDestroy(() => announce(null));
 
   let query = $state('');
   let field: HTMLInputElement | undefined = $state();
@@ -55,7 +61,26 @@
 
 <svelte:head><title>{title}, administrace | TdA</title></svelte:head>
 
-<PageHeader kind={PAGE_KINDS.admin.label} icon={PAGE_KINDS.admin.icon} {title} />
+<div class="heading">
+  <PageHeader kind={PAGE_KINDS.admin.label} icon={PAGE_KINDS.admin.icon} {title} />
+  {#if add}
+    <Button href={add.href}><Plus data-icon="inline-start" aria-hidden="true" />{add.label}</Button>
+  {/if}
+</div>
+
+{#if notice}
+  <p class="notice" role="status">
+    <CircleCheck class="size-5" aria-hidden="true" />
+    <span class="message">
+      <span>{notice.text}</span>
+      {#if notice.link}
+        <!-- The page that announced it resolved the address. -->
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a href={notice.link.href}>{notice.link.label}</a>
+      {/if}
+    </span>
+  </p>
+{/if}
 
 {#if resource.error}
   <PageState title={`${title} se nepodařilo načíst`} error onretry={resource.retry} />
@@ -88,7 +113,6 @@
   </div>
 
   {#if rows.length}
-    {#if key}<div class="key">{@render key()}</div>{/if}
     <div class="sheet">
       <table>
         <caption class="sr-only">{title}</caption>
@@ -104,6 +128,41 @@
 {/if}
 
 <style>
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .heading :global(.page-header) {
+    margin-bottom: 0;
+  }
+  .notice {
+    display: flex;
+    gap: 0.625rem;
+    margin-bottom: 1rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--radius);
+    background: color-mix(in oklch, var(--status-ok) 14%, transparent);
+    font-weight: var(--weight-semibold);
+  }
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.625rem;
+  }
+  .notice :global(svg) {
+    flex: none;
+    margin-top: 0.125rem;
+    color: var(--status-ok);
+  }
+  .notice a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .tools {
     display: flex;
     flex-wrap: wrap;
@@ -163,10 +222,8 @@
     color: var(--muted-foreground);
     font-weight: var(--weight-strong);
   }
-  .key:has(:global(ul)) {
-    margin-bottom: 0.5rem;
-  }
   .sheet {
+    container-type: inline-size;
     overflow: hidden;
     border: 1px solid var(--border);
     border-top: 6px solid var(--primary);

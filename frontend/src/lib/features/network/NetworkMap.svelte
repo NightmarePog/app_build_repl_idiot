@@ -43,6 +43,8 @@
     bus = null,
     fit = null,
     onhover,
+    pin = null,
+    onplace,
     cooperative = false,
     legend = true,
     insetLeft = 0
@@ -74,6 +76,9 @@
     /** The camera frames these points (and refits when they change). */
     fit?: LngLat[] | null;
     onhover?: (stop: Stop | null) => void;
+    /** A place being chosen: its marker can be dragged, a click on the map moves it there. */
+    pin?: LngLat | null;
+    onplace?: (at: LngLat) => void;
     /** Small embedded map: scroll and one-finger drag scroll the page, not the map. */
     cooperative?: boolean;
     legend?: boolean;
@@ -92,8 +97,8 @@
   const offLine = (stop: Stop) =>
     (line !== null && !LINES[line]?.stops.includes(stop.name)) || dimmed.includes(stop.id);
 
-  /** Reads every line so an effect re-runs when the network (re)loads from the API. */
-  const trackNetwork = () => LINE_IDS.map((id) => LINES[id]);
+  /** Reads every line and position so an effect re-runs when the network (re)loads. */
+  const trackNetwork = () => [LINE_IDS.map((id) => LINES[id]), Object.values(POSITIONS)];
 
   type MapLib = typeof import('maplibre-gl');
 
@@ -825,6 +830,48 @@
     return () => marker.remove();
   });
 
+  // The place being chosen.
+  $effect(() => {
+    const m = map;
+    if (!m || !onplace) return;
+    const place = onplace;
+    const pick = (event: { lngLat: { lng: number; lat: number } }) =>
+      place([event.lngLat.lng, event.lngLat.lat]);
+    m.on('click', pick);
+    m.getCanvas().style.cursor = 'crosshair';
+    return () => {
+      m.off('click', pick);
+      m.getCanvas().style.cursor = '';
+    };
+  });
+  $effect(() => {
+    const m = map;
+    const at = pin;
+    if (!m || !lib || !at) return;
+    const el = document.createElement('span');
+    el.className = 'stop-pin active placing';
+    // Its own colour: the black pins are transfer stops, the others belong to a line.
+    el.style.setProperty('--pin', 'var(--kind-stop)');
+    el.style.setProperty('--pin-ink', 'var(--background)');
+    el.innerHTML = `<span class="plate">${BUS_GLYPH}</span>`;
+    const marker = new lib.Marker({
+      element: el,
+      anchor: 'bottom',
+      subpixelPositioning: true,
+      draggable: !!onplace
+    })
+      .setLngLat(at)
+      .addTo(m);
+    marker.on('dragend', () => {
+      const { lng, lat } = marker.getLngLat();
+      onplace?.([lng, lat]);
+    });
+    // Coordinates typed by hand can lie outside the part of the map that is on screen.
+    if (!m.getBounds().contains(at))
+      m.easeTo({ center: at, duration: prefersReducedMotion() ? 0 : 500 });
+    return () => marker.remove();
+  });
+
   const current = $derived(stops.find((stop) => stop.id === selected));
   const unplaced = $derived(stops.filter((stop) => !POSITIONS[stop.name]));
 </script>
@@ -832,6 +879,7 @@
 <figure
   class="network-map"
   class:preview={!interactive}
+  class:picking={!!onplace}
   aria-hidden={interactive ? undefined : 'true'}
   aria-label={current ? `Mapa kampusu, vybraná zastávka ${current.name}` : 'Mapa kampusu'}
 >
@@ -1056,6 +1104,20 @@
   .network-map :global(.stop-pin.transfer .plate rect + rect),
   .network-map :global(.stop-pin.active .plate rect + rect) {
     fill: var(--foreground);
+  }
+  /* The ground under the other pins can be picked too. */
+  .picking :global(.stop-pin:not(.placing)) {
+    pointer-events: none;
+  }
+  .network-map :global(.stop-pin.placing) {
+    cursor: grab;
+  }
+  .network-map :global(.stop-pin.placing .plate) {
+    background: var(--pin);
+    color: var(--pin-ink);
+  }
+  .network-map :global(.stop-pin.placing .plate rect + rect) {
+    fill: var(--pin);
   }
   .network-map :global(.stop-pin .stripes) {
     position: absolute;

@@ -29,6 +29,47 @@ export const STOP_COORDS: Record<string, LngLat> = {
   'Quantum Commons': [14.40256, 50.10528]
 };
 
+/** The seeded x and y of the same stops, which tie the campus coordinates to the map. */
+export const STOP_PLACES: Record<string, [x: number, y: number]> = {
+  'Turing Terminal': [20.15, 25.85],
+  'Ada Exchange': [39.37, 24.84],
+  'Pixel Park': [57.21, 26.66],
+  'Byte Square': [73.79, 25.65],
+  'Stack Garden': [92.9, 30.53],
+  'Hopper Hall': [30.44, 6.01],
+  'Compiler Court': [44.13, 39.73],
+  'Kernel Hub': [50.67, 56.59],
+  'Syntax Square': [51.92, 72.59],
+  'Lambda Lane': [58.63, 86.35],
+  'Campus Gate': [65.03, 106.23],
+  'Edison East': [2.11, 88.9],
+  'Notebook Quay': [26.37, 74.6],
+  'Library Loop': [58.21, 45.25],
+  'Quantum Commons': [91.29, 15.86]
+};
+
+/** The outbound stops each path below was routed through. */
+export const ROUTE_STOPS: Record<LineId, string[]> = {
+  A: ['Turing Terminal', 'Ada Exchange', 'Pixel Park', 'Byte Square', 'Stack Garden'],
+  B: [
+    'Hopper Hall',
+    'Ada Exchange',
+    'Compiler Court',
+    'Kernel Hub',
+    'Syntax Square',
+    'Lambda Lane',
+    'Campus Gate'
+  ],
+  C: [
+    'Edison East',
+    'Notebook Quay',
+    'Kernel Hub',
+    'Library Loop',
+    'Byte Square',
+    'Quantum Commons'
+  ]
+};
+
 export const ROUTE_COORDS: Record<LineId, LngLat[]> = {
   A: [
     [14.3885, 50.10472],

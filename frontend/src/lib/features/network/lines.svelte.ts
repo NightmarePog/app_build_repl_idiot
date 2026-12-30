@@ -1,8 +1,10 @@
 import { browser } from '$app/environment';
-import { getLine, getLines, type LineDetail, type Route } from '$lib/api/generated';
+import { getLine, getLines, type LineDetail, type Route, type Stop } from '$lib/api/generated';
 import { inkFor } from '$lib/features/lines/line-style';
-import { ROUTE_COORDS, STOP_COORDS, type LngLat } from './routes.geo';
+import { mapPosition } from './place';
+import { STOP_COORDS, type LngLat } from './routes.geo';
 import { pathThrough, pointAlong } from './map-geometry';
+import { streetPath } from './street-path';
 
 /**
  * The transport network as served by the lines API: every line with its routes, loaded once
@@ -72,14 +74,18 @@ function apply(details: LineDetail[]) {
   LINE_IDS.splice(0, LINE_IDS.length, ...details.map((line) => line.number));
 }
 
+/** Counts the changes made in the administration; an answer from before one is out of date. */
+let generation = 0;
+
 /** Fetches the network once; later calls reuse the result or the request in flight. */
-export function loadNetwork(force = false) {
+export function loadNetwork(force = false): Promise<void> {
   if (!browser) return Promise.resolve();
   if (pending) return pending;
   if (status === 'ready' && !force) return Promise.resolve();
   status = 'loading';
   const signal = AbortSignal.timeout(10_000);
-  pending = (async () => {
+  const asked = generation;
+  const request = (async () => {
     try {
       const { data } = await getLines({ throwOnError: true, signal });
       // The list carries no routes; there are only a handful of lines, so fetch details together.
@@ -93,28 +99,45 @@ export function loadNetwork(force = false) {
           return detail;
         })
       );
+      if (asked !== generation) return;
       apply(details);
       status = 'ready';
     } catch {
-      status = 'failed';
+      if (asked === generation) status = 'failed';
     } finally {
-      pending = null;
+      if (asked === generation) pending = null;
     }
   })();
-  return pending;
+  pending = request;
+  return request;
 }
 
-/** Bus-stop positions as [lng, lat] at the kerb of real Dejvice streets. */
-export const POSITIONS: Record<string, LngLat> = STOP_COORDS;
+/** After a change in the administration: passenger pages opened next show the new network. */
+export function refreshNetwork(): Promise<void> {
+  if (status === 'idle') return Promise.resolve();
+  generation++;
+  pending = null;
+  return loadNetwork(true);
+}
 
 /**
- * Street geometry for the line. Lines that have a precomputed street path use it; any other
- * line (added later through the API) is drawn straight from stop to stop.
+ * Stop positions on the map by stop name: the seeded ones until the stops arrive from the API,
+ * then where their coordinates put them. A stop without coordinates has no entry.
  */
+export const POSITIONS: Record<string, LngLat> = $state({ ...STOP_COORDS });
+
+/** Called with every stop list that arrives. */
+export function placeStops(stops: Stop[]) {
+  for (const name of Object.keys(POSITIONS)) delete POSITIONS[name];
+  for (const { name, x, y } of stops) {
+    const at = mapPosition(x, y);
+    if (at) POSITIONS[name] = at;
+  }
+}
+
+/** Street geometry for the line, through its current stops (see streetPath). */
 export function routeCoordinates(id: LineId): LngLat[] {
-  const precomputed = ROUTE_COORDS[id];
-  if (precomputed) return precomputed;
-  return (LINES[id]?.stops ?? []).map((name) => POSITIONS[name]).filter(Boolean);
+  return streetPath((LINES[id]?.stops ?? []).map((name) => POSITIONS[name]).filter(Boolean));
 }
 
 export function linesOf(name: string): LineId[] {

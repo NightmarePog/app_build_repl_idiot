@@ -7,7 +7,8 @@
     eager = false,
     class: className,
     id,
-    transition = false
+    transition = false,
+    missing = 'Obrázek zastávky není k\u00a0dispozici'
   }: {
     src: string | null;
     name: string;
@@ -15,6 +16,8 @@
     class?: string;
     id?: number | string;
     transition?: boolean;
+    /** Shown when there is no photo or it cannot be loaded. */
+    missing?: string;
   } = $props();
 
   let failedSrc = $state<string | null>();
@@ -60,7 +63,7 @@
       {@attach fadeIn}
     />
   {:else}
-    <p class="px-6 text-center text-muted-foreground">Obrázek zastávky není k dispozici</p>
+    <p class="px-6 text-center text-muted-foreground">{missing}</p>
   {/if}
 </div>
 

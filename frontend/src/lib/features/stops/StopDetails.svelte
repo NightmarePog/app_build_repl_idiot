@@ -6,12 +6,18 @@
   import type { Stop } from '$lib/api/generated';
   import LineBadge from '$lib/features/network/LineBadge.svelte';
   import { goto } from '$app/navigation';
-  import { LINES, POSITIONS, linesOf, neighboursOf } from '$lib/features/network/lines.svelte';
+  import {
+    LINES,
+    POSITIONS,
+    linesOf,
+    neighboursOf,
+    networkReady
+  } from '$lib/features/network/lines.svelte';
   import { focusMap } from '$lib/map-focus.svelte';
   import { loadStops, stopsList } from '$lib/features/network/stops-store.svelte';
   import StopImage from './StopImage.svelte';
   import DepartureBoard from '$lib/features/timetable/DepartureBoard.svelte';
-  import { AMENITIES } from './amenities';
+  import { EQUIPMENT } from './amenities';
   import PageHeader from '$lib/components/PageHeader.svelte';
 
   let { stop }: { stop: Stop } = $props();
@@ -66,11 +72,13 @@
               </a>
             {:else}<LineBadge {id} size="lg" />{/if}
           </li>
+        {:else}
+          {#if networkReady()}<li class="none">Zatím tu nezastavuje žádná linka</li>{/if}
         {/each}
       </ul>
       <h2 class="info-heading">Vybavení</h2>
       <ul class="amenities">
-        {#each AMENITIES as amenity (amenity.field)}
+        {#each EQUIPMENT as amenity (amenity.field)}
           {@const has = stop[amenity.field]}
           <li
             class:no={!has}
@@ -96,6 +104,9 @@
 </article>
 
 <style>
+  .none {
+    color: var(--muted-foreground);
+  }
   .stop-detail {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;

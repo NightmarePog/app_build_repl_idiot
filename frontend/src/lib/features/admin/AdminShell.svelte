@@ -19,6 +19,14 @@
     { href: resolve('/admin/trips'), label: 'Spoje', icon: PAGE_KINDS.trip.icon }
   ];
 
+  /** A record's own page keeps its section marked, without claiming to be it. */
+  const current = (href: string) =>
+    page.url.pathname === href
+      ? 'page'
+      : href !== SECTIONS[0].href && page.url.pathname.startsWith(`${href}/`)
+        ? 'true'
+        : undefined;
+
   let leaving = false;
   async function leave() {
     leaving = true;
@@ -60,7 +68,7 @@
       {#each SECTIONS as { href, label, icon: Icon } (href)}
         <!-- Every href comes from resolve() above. -->
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a {href} aria-current={page.url.pathname === href ? 'page' : undefined}>
+        <a {href} aria-current={current(href)}>
           <Icon class="size-5" aria-hidden="true" /><span>{label}</span>
         </a>
       {/each}

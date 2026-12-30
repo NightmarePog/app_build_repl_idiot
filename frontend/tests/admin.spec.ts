@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockBrandAssets } from './fixtures/assets';
 import { mockNetwork, seedLines } from './fixtures/network';
+import type { Stop, StopInput } from '../src/lib/api/generated';
 import { createStop } from './fixtures/stops';
 
 const PASSWORD = 'Th1nk_D1ff3r3nt_Ac4d3my';
@@ -283,7 +284,10 @@ test('sections search their records and link to them', async ({ page }) => {
   await expect(rows).toHaveCount(2);
   await page.getByRole('textbox', { name: 'Hledat zastávku' }).fill('kernel b');
   await expect(rows).toHaveCount(1);
-  await expect(rows.getByRole('link', { name: 'Kernel Hub' })).toHaveAttribute('href', '/stops/8');
+  await expect(rows.getByRole('link', { name: 'Kernel Hub' })).toHaveAttribute(
+    'href',
+    '/admin/stops/8'
+  );
   await page.getByRole('textbox', { name: 'Hledat zastávku' }).fill('nic takového');
   await expect(page.getByRole('heading', { name: 'Hledání nic nenašlo' })).toBeVisible();
   await page.getByRole('button', { name: 'Vymazat hledání' }).click();
@@ -322,6 +326,235 @@ test('tables fit the smallest phones without being cut off', async ({ page }) =>
   }
 });
 
+/** A stand-in for the stop API that stores what is sent and refuses what the real one refuses. */
+async function mockStopWrites(page: Page) {
+  const state = { list: [...stops] as Stop[], sent: [] as string[], expired: false };
+  const save = (id: number, input: StopInput) => createStop(id, { ...input } as Partial<Stop>);
+  const taken = (name: string, id?: number) =>
+    state.list.some((stop) => stop.name === name && stop.id !== id);
+  const refused = {
+    status: 422,
+    json: {
+      error: 'Invalid request data',
+      details: [{ field: 'name', message: 'Is already used by another stop' }]
+    }
+  };
+  await page.route(/\/api\/v1\/stops(\/\d+)?$/, async (route) => {
+    const request = route.request();
+    const id = Number(new URL(request.url()).pathname.match(/\d+$/)?.[0]);
+    const method = request.method();
+    if (method !== 'GET') {
+      state.sent.push(`${method} ${id || ''}`.trim());
+      if (state.expired) return route.fulfill({ status: 401, json: { error: 'Unauthorized' } });
+    }
+    if (method === 'POST') {
+      const input = request.postDataJSON() as StopInput;
+      if (taken(input.name)) return route.fulfill(refused);
+      const stop = save(20, input);
+      state.list = [...state.list, stop];
+      return route.fulfill({ status: 201, json: stop });
+    }
+    if (!id) return route.fulfill({ json: state.list });
+    const stop = state.list.find((item) => item.id === id);
+    if (!stop) return route.fulfill({ status: 404, json: { error: 'Stop not found' } });
+    if (method === 'PUT') {
+      const input = request.postDataJSON() as StopInput;
+      if (taken(input.name, id)) return route.fulfill(refused);
+      state.list = state.list.map((item) => (item.id === id ? save(id, input) : item));
+      return route.fulfill({ json: save(id, input) });
+    }
+    if (method === 'DELETE') {
+      if (id === 8)
+        return route.fulfill({
+          status: 409,
+          json: { error: 'Stop is used by lines B, C', lines: [seedLines[1], seedLines[2]] }
+        });
+      state.list = state.list.filter((item) => item.id !== id);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: stop });
+  });
+  return state;
+}
+
+const stopName = (page: Page) => page.getByLabel('Název');
+/** What the list says about the last change. */
+const notice = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
+const saveStop = (page: Page) => page.getByRole('button', { name: 'Uložit zastávku' });
+
+test('a new stop is checked, saved and shown to passengers', async ({ page }) => {
+  await mockAuth(page);
+  const api = await mockStopWrites(page);
+  await logIn(page);
+  await nav(page).getByRole('link', { name: 'Zastávky' }).click();
+  await page.getByRole('link', { name: 'Přidat zastávku' }).click();
+  await expect(page.getByRole('heading', { name: 'Nová zastávka' })).toBeVisible();
+  // The section stays marked on its records' own pages.
+  await expect(nav(page).getByRole('link', { name: 'Zastávky' })).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+
+  await page.getByLabel('Adresa fotografie').fill('fotka.jpg');
+  await page.getByLabel('Vodorovně (x)').fill('sedm');
+  await saveStop(page).click();
+  await expect(page.getByText('Vyplňte název zastávky.')).toBeVisible();
+  await expect(page.getByText(/^Zadejte celou webovou adresu/)).toBeVisible();
+  await expect(page.getByText(/^Zadejte číslo/)).toBeVisible();
+  await expect(stopName(page)).toBeFocused();
+  await expect(stopName(page)).toHaveAttribute('aria-invalid', 'true');
+  expect(api.sent).toEqual([]);
+
+  // Corrected fields stop complaining at once.
+  await stopName(page).fill('Kernel Hub');
+  await expect(page.getByText('Vyplňte název zastávky.')).toBeHidden();
+  await page.getByLabel('Adresa fotografie').fill('');
+  await page.getByLabel('Vodorovně (x)').fill('39,5');
+  await page.getByLabel('Svisle (y)').fill('24.25');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // What only the server knows is shown at the field too.
+  await saveStop(page).click();
+  await expect(page.getByText('Zastávka s tímto názvem už existuje.')).toBeVisible();
+  await expect(stopName(page)).toBeFocused();
+  expect(api.list).toHaveLength(2);
+
+  await stopName(page).fill('  Nový Dvůr ');
+  await page.getByLabel('Lavička').check();
+  await saveStop(page).click();
+  await expect(notice(page, 'Zastávka Nový Dvůr je uložená.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Nový Dvůr/ })).toBeVisible();
+  expect(api.list.at(-1)).toMatchObject({
+    name: 'Nový Dvůr',
+    image_url: null,
+    x: 39.5,
+    y: 24.25,
+    has_bench: true,
+    has_display: false
+  });
+  await page.getByRole('link', { name: 'Zobrazit pro cestující' }).click();
+  await expect(page.getByRole('heading', { name: 'Nový Dvůr', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Lavička: ano')).toBeVisible();
+});
+
+test('the place of a stop is picked on the map', async ({ page }) => {
+  await mockAuth(page);
+  const api = await mockStopWrites(page);
+  await logIn(page);
+  await page.goto('/admin/stops/new');
+  await stopName(page).fill('Nový Dvůr');
+  const [x, y] = [page.getByLabel('Vodorovně (x)'), page.getByLabel('Svisle (y)')];
+  const map = page.locator('.network-map');
+  await map.scrollIntoViewIfNeeded();
+  // Another stop's pin does not get in the way: the click goes to the map under it.
+  await expect(async () => {
+    const pin = (await map.locator('.stop-pin .plate').first().boundingBox())!;
+    await page.mouse.click(pin.x + pin.width / 2, pin.y + pin.height / 2);
+    await expect(map.locator('.stop-pin.placing')).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(x).toHaveValue(/^\d+(,\d+)?$/);
+  await expect(y).toHaveValue(/^\d+(,\d+)?$/);
+  await saveStop(page).click();
+  await expect(notice(page, 'Zastávka Nový Dvůr je uložená.')).toBeVisible();
+  const saved = api.list.at(-1)!;
+  expect([saved.x, saved.y].every((value) => value! > 0 && value! < 100)).toBe(true);
+
+  await page.goto('/admin/stops/20');
+  await expect(map.locator('.stop-pin.placing')).toBeVisible();
+  await page.getByRole('button', { name: 'Odebrat z mapy' }).click();
+  await expect(map.locator('.stop-pin.placing')).toHaveCount(0);
+  await saveStop(page).click();
+  await expect.poll(() => api.list.at(-1)!.x).toBeNull();
+});
+
+test('an edited stop changes for passengers who have the app open', async ({ page }) => {
+  await mockAuth(page);
+  const api = await mockStopWrites(page);
+  await logIn(page);
+  // The passenger pages load their own copy first.
+  await page.goto('/stops');
+  await expect(page.getByRole('list', { name: 'Seznam zastávek' })).toContainText('Ada Exchange');
+  await page.goto('/admin/stops');
+  await page.getByRole('link', { name: 'Ada Exchange' }).click();
+  await expect(stopName(page)).toHaveValue('Ada Exchange');
+  await expect(page.getByLabel('Střecha nad hlavou')).toBeChecked();
+  await stopName(page).fill('Ada Lovelace');
+  await page.getByLabel('Střecha nad hlavou').uncheck();
+  await saveStop(page).click();
+  await page.getByRole('link', { name: 'Zobrazit pro cestující' }).click();
+  await expect(page.getByRole('heading', { name: 'Ada Lovelace', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Střecha nad hlavou: ne')).toBeVisible();
+  await page.getByRole('link', { name: 'Všechny zastávky' }).first().click();
+  const list = page.getByRole('list', { name: 'Seznam zastávek' });
+  await expect(list).toContainText('Ada Lovelace');
+  await expect(list).not.toContainText('Ada Exchange');
+  expect(api.sent).toEqual(['PUT 2']);
+});
+
+test('deleting a stop asks first and explains which lines need it', async ({ page }) => {
+  await mockAuth(page);
+  const api = await mockStopWrites(page);
+  await logIn(page);
+  await nav(page).getByRole('link', { name: 'Zastávky' }).click();
+  const rows = page.getByRole('table').locator('tbody tr');
+  const dialog = page.getByRole('dialog');
+
+  await page.getByRole('button', { name: 'Smazat zastávku Kernel Hub' }).click();
+  await expect(dialog).toContainText('Smazat zastávku Kernel Hub?');
+  // Enter must not delete by accident.
+  await expect(dialog.getByRole('button', { name: 'Zrušit' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(api.sent).toEqual([]);
+
+  await page.getByRole('button', { name: 'Smazat zastávku Kernel Hub' }).click();
+  await dialog.getByRole('button', { name: 'Smazat' }).click();
+  await expect(dialog).toContainText('Zastávku nejde smazat');
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('link', { name: /Linka B/ })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Rozumím' }).click();
+  await expect(rows).toHaveCount(2);
+
+  await page.getByRole('link', { name: 'Ada Exchange' }).click();
+  await page.getByRole('button', { name: 'Smazat zastávku', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Smazat' }).click();
+  await expect(notice(page, 'Zastávka Ada Exchange je smazaná.')).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  expect(api.sent).toEqual(['DELETE 8', 'DELETE 2']);
+});
+
+test('a login that ends while a stop is edited keeps what was typed', async ({ page }) => {
+  await mockAuth(page);
+  const api = await mockStopWrites(page);
+  await logIn(page);
+  await page.goto('/admin/stops/2');
+  await stopName(page).fill('Rozepsaný název');
+  api.expired = true;
+  await saveStop(page).click();
+  await expect(page.getByRole('alert')).toContainText('Přihlášení vypršelo');
+  await expect(stopName(page)).toHaveValue('Rozepsaný název');
+});
+
+test('a stop that does not exist has no form', async ({ page }) => {
+  await mockAuth(page);
+  await mockStopWrites(page);
+  await logIn(page);
+  await page.goto('/admin/stops/999');
+  await expect(page.getByRole('heading', { name: 'Tahle zastávka neexistuje' })).toBeVisible();
+});
+
+test('the stop form fits the smallest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await mockAuth(page);
+  await mockStopWrites(page);
+  await logIn(page);
+  await page.goto('/admin/stops/2');
+  await expect(saveStop(page)).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  ).toBeLessThanOrEqual(0);
+});
+
 /** Counts requests for the records the administration shows. */
 function countData(page: Page) {
   const seen: string[] = [];
@@ -342,6 +575,8 @@ test('a slow login check shows only a status and requests no records', async ({ 
     await held;
     await route.fallback();
   });
+  // The overview may still be loading; only requests of the next page count.
+  await page.goto('about:blank');
   const data = countData(page);
   await page.goto('/admin/stops');
   await expect(page.getByRole('status')).toHaveText('Ověřuji přihlášení');

@@ -1,5 +1,6 @@
-import { LINE_IDS, LINES, routeCoordinates } from './lines.svelte';
-import { STOP_COORDS, type LngLat } from './routes.geo';
+import { LINE_IDS, LINES, POSITIONS, routeCoordinates } from './lines.svelte';
+import { seededNear } from './place';
+import type { LngLat } from './routes.geo';
 
 /**
  * The base map is a real neighbourhood, but the campus is fictional, so real street names are
@@ -43,6 +44,9 @@ function nearestIndex(path: LngLat[], [x, y]: LngLat, from: number) {
   return best;
 }
 
+/** Streets are named after the places they join, whatever the stops there are called now. */
+const campusName = (stop: string) => seededNear(POSITIONS[stop]);
+
 /** Empty until the network has loaded; lines without known geometry or stops are skipped. */
 export function streetLabels(): { type: 'FeatureCollection'; features: StreetFeature[] } {
   const named = new Set<string>();
@@ -51,12 +55,12 @@ export function streetLabels(): { type: 'FeatureCollection'; features: StreetFea
     const line = LINES[id];
     if (!line) continue;
     const path = routeCoordinates(id);
-    const stops = line.stops.filter((name) => STOP_COORDS[name]);
+    const stops = line.stops.filter((name) => POSITIONS[name]);
     if (path.length < 2 || stops.length < 2) continue;
-    let start = nearestIndex(path, STOP_COORDS[stops[0]], 0);
+    let start = nearestIndex(path, POSITIONS[stops[0]], 0);
     for (let index = 1; index < stops.length; index++) {
-      const end = nearestIndex(path, STOP_COORDS[stops[index]], start);
-      const name = NAMES[`${stops[index - 1]}|${stops[index]}`];
+      const end = nearestIndex(path, POSITIONS[stops[index]], start);
+      const name = NAMES[`${campusName(stops[index - 1])}|${campusName(stops[index])}`];
       if (name && !named.has(name) && end - start >= 1) {
         named.add(name);
         features.push({

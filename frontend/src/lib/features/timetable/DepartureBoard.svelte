@@ -377,7 +377,9 @@
       {/if}
     {:else if departures.length === 0}
       <p class="empty">
-        Odsud žádný spoj neodjíždí: linky tu jen končí.
+        {endingLines.length > 0
+          ? 'Odsud žádný spoj neodjíždí: linky tu jen končí.'
+          : 'Odsud žádný spoj neodjíždí.'}
         {#if endingLines.length > 0}
           <button type="button" class="retry" onclick={() => (mode = 'arrivals')}
             >Zobrazit příjezdy</button
