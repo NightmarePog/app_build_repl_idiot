@@ -10,16 +10,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Trip-specific errors; line and stop not-found come from the shared advice. */
+/** Names the invalid ID; line, stop and trip not-found come from the shared advice. */
 @RestControllerAdvice(assignableTypes = TripController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TripExceptionHandler {
-  @ExceptionHandler(TripNotFoundException.class)
-  @ResponseStatus(HttpStatus.NOT_FOUND)
-  public ApiError tripNotFound() {
-    return new ApiError("Trip not found");
-  }
-
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ApiError mismatch(MethodArgumentTypeMismatchException exception) {

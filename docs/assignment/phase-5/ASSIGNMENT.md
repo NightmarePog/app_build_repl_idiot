@@ -1,6 +1,6 @@
 # Phase 5: Administration (Tour de App assignment, verbatim)
 
-Attachment: `phase-5-auth.openapi.yaml` (binding contract). The other tasks of this phase unlock after these.
+Attachments: `phase-5-auth.openapi.yaml`, `phase-5-stops.openapi.yaml` (binding contracts). The other tasks of this phase unlock after these.
 
 ## Administrator Account (task-44)
 
@@ -43,3 +43,48 @@ Create a login page at `/admin/login`.
 - If the entered information is incorrect, display a clear error message. Do not clear the entered username.
 - The login must persist after the page is refreshed as long as the token is valid.
 - The logout option must be available from every page in the administration section.
+
+## Administration (task-43, frontend)
+
+“One place from which you can manage the entire campus.”
+
+Create a restricted section of the application under `/admin`, from which the administrator can manage stops, lines, and routes.
+
+Verify the user’s login before displaying the protected page and loading its data. Redirect any unauthenticated user to `/admin/login`, even if they attempt to access the protected subpage directly.
+
+The backend must require a valid token for all operations that modify data, as well as for reading data intended exclusively for administration. Without a valid token, the request must be rejected even when the API is called directly.
+
+Display existing records in each section. The administrator can add a new record or select an existing one to edit or delete, depending on the specifications of the given section. Load data and save changes via the REST API.
+
+Tip: During login authentication, display the loading status. In an incognito window with a slow network connection, open a protected subpage directly. In DevTools, verify that the admin content is not displayed - even briefly - before the redirect, and that the page does not begin loading data to display it.
+
+## Stop Management (task-50)
+
+“The stop near the library has been moved 50 meters. On the map, it’s still shown at its old location.”
+
+Modify the REST API for managing stops so that it can be used reliably from the admin interface:
+
+- `POST /api/v1/stops` creates a stop,
+- `PUT /api/v1/stops/{id}` updates an existing stop,
+- `DELETE /api/v1/stops/{id}` deletes a stop.
+All three operations require a logged-in administrator’s token. The data format remains the same as in Phase 2.
+
+Rules:
+
+- Before saving, check all data against the specification: required name, maximum lengths, `image_url` format, and logical value types.
+- Reject invalid data with a `422 Unprocessable Content` status code and a message indicating which field is incorrect and why. In such cases, nothing must be saved to the database.
+- Modifying an existing stop must not break its links. The stop remains on all routes and in all schedules where it was previously located.
+- A stop that is located on a route cannot be deleted. Return a `409 Conflict` status code with a message indicating which routes the stop is on.
+- A successful deletion returns `204 No Content` . A nonexistent stop returns `404 Not Found`.
+- The change must take effect immediately everywhere the API returns the stop: in the list of stops, in the route details, in the trip details, and in the departures.
+
+## Stop Management (task-45, frontend)
+
+“There is a stop on the new line. It’s just that no one knows about it yet.”
+
+In the admin panel, allow users to create a new stop, edit an existing one, and delete it. The form includes all stop details from Phase 2.
+
+- Validate required fields and their format directly in the form.
+- Display any errors returned by the API next to the form so that the administrator knows what to correct.
+- Deletion must be confirmed by the administrator. If the API rejects the deletion because the stop is located on a route, explain why and on which lines the stop is located.
+- After saving or deleting, the change must be reflected in both the list and the stop details for passengers.

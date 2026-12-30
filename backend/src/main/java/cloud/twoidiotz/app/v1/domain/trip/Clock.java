@@ -16,6 +16,12 @@ public final class Clock {
     return "%02d:%02d".formatted(clock / 60, clock % 60);
   }
 
+  public static int minutes(String time, int dayOffset) {
+    return dayOffset * DAY
+        + Integer.parseInt(time.substring(0, 2)) * 60
+        + Integer.parseInt(time.substring(3));
+  }
+
   public static int dayOffset(int minutes) {
     return Math.floorDiv(minutes, DAY);
   }

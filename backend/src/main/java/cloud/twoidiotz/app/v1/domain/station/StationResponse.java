@@ -15,7 +15,12 @@ import jakarta.validation.constraints.Size;
       "image_url",
       "wheelchair_accessible",
       "has_shelter",
-      "has_ticket_machine"
+      "has_ticket_machine",
+      "x",
+      "y",
+      "has_bench",
+      "has_display",
+      "is_transfer"
     })
 public record StationResponse(
     @Schema(accessMode = Schema.AccessMode.READ_ONLY) long id,
@@ -23,4 +28,22 @@ public record StationResponse(
     @AbsoluteUri @Size(max = 255) String imageUrl,
     boolean wheelchairAccessible,
     boolean hasShelter,
-    boolean hasTicketMachine) {}
+    boolean hasTicketMachine,
+    @Schema(
+            types = {"number", "null"},
+            description = "Horizontal position of the stop on the campus map. `null` when unknown.",
+            example = "39.37")
+        Double x,
+    @Schema(
+            types = {"number", "null"},
+            description = "Vertical position of the stop on the campus map. `null` when unknown.",
+            example = "24.84")
+        Double y,
+    boolean hasBench,
+    boolean hasDisplay,
+    @Schema(
+            accessMode = Schema.AccessMode.READ_ONLY,
+            description =
+                "`true` when routes of at least two different lines pass through the stop. Computed"
+                    + " by the server from routes, never sent by the client.")
+        boolean isTransfer) {}

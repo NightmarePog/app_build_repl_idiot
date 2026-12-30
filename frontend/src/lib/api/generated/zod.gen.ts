@@ -6,6 +6,11 @@ export const zError = z.object({
     error: z.string()
 }).strict();
 
+export const zFieldError = z.object({
+    field: z.string(),
+    message: z.string()
+}).strict();
+
 export const zHealthResponse = z.object({
     status: z.enum(['ok'])
 });
@@ -36,6 +41,12 @@ export const zLoginResponse = z.object({
     token_type: z.enum(['Bearer'])
 });
 
+export const zRouteInput = z.object({
+    direction: z.enum(['outbound', 'inbound']),
+    line_id: z.int().gte(1),
+    stop_ids: z.array(z.int().gte(1)).min(2).max(2147483647)
+}).strict();
+
 export const zRouteStop = z.object({
     id: z.int(),
     name: z.string(),
@@ -59,20 +70,34 @@ export const zLineDetail = z.object({
 });
 
 export const zStop = z.object({
+    has_bench: z.boolean(),
+    has_display: z.boolean(),
     has_shelter: z.boolean(),
     has_ticket_machine: z.boolean(),
     id: z.int().readonly(),
     image_url: z.url().min(0).max(255).nullable(),
+    is_transfer: z.boolean().readonly(),
     name: z.string().min(1).max(255),
-    wheelchair_accessible: z.boolean()
+    wheelchair_accessible: z.boolean(),
+    x: z.number().nullable(),
+    y: z.number().nullable()
+}).strict();
+
+export const zStopInUseError = z.object({
+    error: z.string(),
+    lines: z.array(zLine).min(1)
 }).strict();
 
 export const zStopInput = z.object({
+    has_bench: z.boolean().optional().default(false),
+    has_display: z.boolean().optional().default(false),
     has_shelter: z.boolean(),
     has_ticket_machine: z.boolean(),
     image_url: z.url().min(0).max(255).nullish(),
     name: z.string().min(1).max(255),
-    wheelchair_accessible: z.boolean()
+    wheelchair_accessible: z.boolean(),
+    x: z.number().gte(-1000000).lte(1000000).nullish(),
+    y: z.number().gte(-1000000).lte(1000000).nullish()
 }).strict();
 
 export const zStopSummary = z.object({
@@ -146,10 +171,35 @@ export const zDeparture = z.object({
     trip_id: z.int().gte(1)
 });
 
+export const zRouteCall = z.object({
+    stop: zStopSummary,
+    stop_order: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zRouteDetail = z.object({
+    direction: z.enum(['outbound', 'inbound']),
+    id: z.int().gte(1),
+    line_id: z.int().gte(1),
+    stops: z.array(zRouteCall)
+});
+
+export const zStopTimeInput = z.object({
+    arrival_day_offset: z.int().gte(0).lte(1),
+    arrival_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+    departure_day_offset: z.int().gte(0).lte(1),
+    departure_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+    stop_id: z.int().gte(1)
+}).strict();
+
 export const zTeamResponse = z.object({
     members: z.array(z.string().min(1)),
     name: z.string().min(1)
 });
+
+export const zTripInput = z.object({
+    route_id: z.int().gte(1),
+    stops: z.array(zStopTimeInput).min(2).max(2147483647)
+}).strict();
 
 export const zTripStopTime = z.object({
     arrival_day_offset: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -192,6 +242,11 @@ export const zUser = z.object({
     id: z.int().gte(1),
     username: z.string()
 });
+
+export const zValidationError = z.object({
+    details: z.array(zFieldError).min(1),
+    error: z.string()
+}).strict();
 
 export const zLineWritable = z.object({
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
@@ -263,11 +318,20 @@ export const zLineDetailWritable = z.object({
 });
 
 export const zStopWritable = z.object({
+    has_bench: z.boolean(),
+    has_display: z.boolean(),
     has_shelter: z.boolean(),
     has_ticket_machine: z.boolean(),
     image_url: z.url().min(0).max(255).nullable(),
     name: z.string().min(1).max(255),
-    wheelchair_accessible: z.boolean()
+    wheelchair_accessible: z.boolean(),
+    x: z.number().nullable(),
+    y: z.number().nullable()
+}).strict();
+
+export const zStopInUseErrorWritable = z.object({
+    error: z.string(),
+    lines: z.array(zLineWritable).min(1)
 }).strict();
 
 export const zTripDetailWritable = z.object({
@@ -380,6 +444,42 @@ export const zListLineTripsPath = z.object({
  */
 export const zListLineTripsResponse = z.array(zTripSummary);
 
+export const zCreateRouteBody = zRouteInput;
+
+/**
+ * Route created successfully
+ */
+export const zCreateRouteResponse = zRouteDetail;
+
+export const zDeleteRoutePath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * Route deleted successfully
+ */
+export const zDeleteRouteResponse = z.void();
+
+export const zGetRoutePath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * Route detail
+ */
+export const zGetRouteResponse = zRouteDetail;
+
+export const zUpdateRouteBody = zRouteInput;
+
+export const zUpdateRoutePath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * Route updated successfully
+ */
+export const zUpdateRouteResponse = zRouteDetail;
+
 /**
  * List of stops
  */
@@ -444,6 +544,22 @@ export const zListStopDeparturesResponse = z.array(zDeparture);
  */
 export const zGetTeamResponse = zTeamResponse;
 
+export const zCreateTripBody = zTripInput;
+
+/**
+ * Trip created successfully
+ */
+export const zCreateTripResponse = zTripDetail;
+
+export const zDeleteTripPath = z.object({
+    tripId: z.int().gte(1)
+});
+
+/**
+ * Trip deleted successfully
+ */
+export const zDeleteTripResponse = z.void();
+
 export const zGetTripPath = z.object({
     tripId: z.int().gte(1)
 });
@@ -452,3 +568,14 @@ export const zGetTripPath = z.object({
  * OK
  */
 export const zGetTripResponse = zTripDetail;
+
+export const zUpdateTripBody = zTripInput;
+
+export const zUpdateTripPath = z.object({
+    tripId: z.int().gte(1)
+});
+
+/**
+ * Trip updated successfully
+ */
+export const zUpdateTripResponse = zTripDetail;

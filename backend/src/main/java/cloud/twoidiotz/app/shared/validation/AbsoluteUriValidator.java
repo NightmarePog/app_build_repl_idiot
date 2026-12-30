@@ -8,7 +8,8 @@ import java.util.Locale;
 import java.util.Set;
 
 public class AbsoluteUriValidator implements ConstraintValidator<AbsoluteUri, String> {
-  private static final Set<String> HOST_REQUIRED_SCHEMES = Set.of("http", "https", "ftp");
+  /** The schemes the database accepts too (station_image_url_form). */
+  private static final Set<String> SCHEMES = Set.of("http", "https", "ftp");
 
   @Override
   public boolean isValid(String value, ConstraintValidatorContext context) {
@@ -17,8 +18,8 @@ public class AbsoluteUriValidator implements ConstraintValidator<AbsoluteUri, St
     try {
       var uri = new URI(value);
       return uri.isAbsolute()
-          && (!HOST_REQUIRED_SCHEMES.contains(uri.getScheme().toLowerCase(Locale.ROOT))
-              || uri.getHost() != null);
+          && SCHEMES.contains(uri.getScheme().toLowerCase(Locale.ROOT))
+          && uri.getHost() != null;
     } catch (URISyntaxException exception) {
       return false;
     }

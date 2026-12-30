@@ -21,8 +21,22 @@ async function body(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(text);
 }
 
-async function input(request: IncomingMessage) {
-  return zStopInput.parse(await body(request));
+/** The stop to store, or the 422 body that names the wrong fields like the backend does. */
+async function stopInput(request: IncomingMessage) {
+  const { data, error } = zStopInput.safeParse(await body(request).catch(() => null));
+  if (data)
+    return {
+      stop: { ...data, image_url: data.image_url ?? null, x: data.x ?? null, y: data.y ?? null }
+    };
+  return {
+    invalid: {
+      error: 'Invalid request data',
+      details: error.issues.map(({ path, message }) => ({
+        field: path.join('.') || 'body',
+        message
+      }))
+    }
+  };
 }
 
 /** The administrator account the backend seeds, and the logins made since the server started. */
@@ -67,7 +81,12 @@ export function devApi(): Plugin {
         image_url: column(row, 'image_url'),
         wheelchair_accessible: column(row, 'wheelchair_accessible') === 'true',
         has_shelter: column(row, 'has_shelter') === 'true',
-        has_ticket_machine: column(row, 'has_ticket_machine') === 'true'
+        has_ticket_machine: column(row, 'has_ticket_machine') === 'true',
+        has_bench: column(row, 'has_bench') === 'true',
+        has_display: column(row, 'has_display') === 'true',
+        is_transfer: column(row, 'is_transfer') === 'true',
+        x: Number(column(row, 'x')),
+        y: Number(column(row, 'y'))
       }));
       let nextId = stops.length + 1;
       const team = {
@@ -138,15 +157,12 @@ export function devApi(): Plugin {
             return json(response, 204);
           }
           if (path === '/api/v1/stops' && request.method === 'POST') {
-            try {
-              const data = await input(request);
-              const stop = { ...data, id: nextId++, image_url: data.image_url ?? null };
-              stops.push(stop);
-              response.setHeader('Location', `/api/v1/stops/${stop.id}`);
-              return json(response, 201, stop);
-            } catch {
-              return json(response, 400, { error: 'Invalid stop' });
-            }
+            const data = await stopInput(request);
+            if (data.invalid) return json(response, 422, data.invalid);
+            const stop = { ...data.stop, id: nextId++, is_transfer: false };
+            stops.push(stop);
+            response.setHeader('Location', `/api/v1/stops/${stop.id}`);
+            return json(response, 201, stop);
           }
           const match = /^\/api\/v1\/stops\/([^/]+)$/.exec(path);
           if (match) {
@@ -165,13 +181,10 @@ export function devApi(): Plugin {
               return json(response, 204);
             }
             if (request.method === 'PUT') {
-              try {
-                const data = await input(request);
-                stops[index] = { ...data, id: stops[index].id, image_url: data.image_url ?? null };
-                return json(response, 200, publicStop(stops[index]));
-              } catch {
-                return json(response, 400, { error: 'Invalid stop' });
-              }
+              const data = await stopInput(request);
+              if (data.invalid) return json(response, 422, data.invalid);
+              stops[index] = { ...stops[index], ...data.stop };
+              return json(response, 200, publicStop(stops[index]));
             }
           }
           json(response, 404, { error: 'Unknown dev API route' });

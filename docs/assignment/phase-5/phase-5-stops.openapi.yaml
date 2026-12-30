@@ -1,0 +1,421 @@
+openapi: 3.1.0
+
+info:
+  title: Think different Transit API – Phase 5 Stop Management
+  version: 2.0.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    Stop management for the administration introduced in phase 5.
+    The stop contains all stop data from phase 2 (see `stops.csv`).
+
+    Changes against phase 2:
+    - `POST`, `PUT` and `DELETE` require the administrator access token from
+      `POST /api/v1/auth/login`. The shared API key is no longer valid.
+    - Invalid data returns `422` with `details` naming the invalid fields.
+    - A stop used by a route cannot be deleted (`409`).
+    - The stop has the remaining phase 2 data: `x`, `y`, `has_bench`,
+      `has_display` (editable) and `is_transfer` (computed from routes).
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Stops
+    description: Stop management
+
+paths:
+  /stops:
+    get:
+      tags:
+        - Stops
+      summary: List all stops
+      operationId: getStops
+      security: []
+      responses:
+        "200":
+          description: List of stops
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Stop"
+
+    post:
+      tags:
+        - Stops
+      summary: Create a new stop
+      operationId: createStop
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StopInput"
+      responses:
+        "201":
+          description: Stop created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stop"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /stops/{id}:
+    parameters:
+      - $ref: "#/components/parameters/StopId"
+
+    get:
+      tags:
+        - Stops
+      summary: Get stop detail
+      operationId: getStop
+      security: []
+      responses:
+        "200":
+          description: Stop detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags:
+        - Stops
+      summary: Update a stop
+      description: >
+        Replaces the editable data of an existing stop. The complete StopInput
+        object must be provided. The stop keeps its ID and stays on all routes
+        and in all timetables it belongs to.
+      operationId: updateStop
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StopInput"
+      responses:
+        "200":
+          description: Stop updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+    delete:
+      tags:
+        - Stops
+      summary: Delete a stop
+      operationId: deleteStop
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Stop deleted successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The stop lies on at least one route and cannot be deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StopInUseError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >
+        Administrator access token returned by `POST /api/v1/auth/login`.
+        Send it in the Authorization header as `Bearer <token>`.
+
+  parameters:
+    StopId:
+      name: id
+      in: path
+      required: true
+      description: Stop ID
+      schema:
+        type: integer
+        minimum: 1
+      example: 12
+
+  responses:
+    BadRequest:
+      description: >
+        The stop ID in the path is not a positive integer (e.g. `abc` or `-1`).
+        A valid ID of a stop that does not exist returns `404`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationFailed:
+      description: >
+        The request body is invalid (missing required field, too long value,
+        invalid `image_url`, a non-boolean flag or a non-numeric coordinate).
+        Nothing is saved.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            error: Invalid request data
+            details:
+              - field: image_url
+                message: Must be a valid URL
+    Unauthorized:
+      description: Missing, invalid or expired access token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Unauthorized
+    NotFound:
+      description: Stop not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Stop not found
+
+  schemas:
+    Stop:
+      type: object
+      required:
+        - id
+        - name
+        - image_url
+        - wheelchair_accessible
+        - has_shelter
+        - has_ticket_machine
+        - x
+        - y
+        - has_bench
+        - has_display
+        - is_transfer
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          examples:
+            - 12
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          examples:
+            - Cejl
+        image_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 255
+          examples:
+            - https://example.com/stops/cejl.jpg
+        wheelchair_accessible:
+          type: boolean
+          examples:
+            - true
+        has_shelter:
+          type: boolean
+          examples:
+            - true
+        has_ticket_machine:
+          type: boolean
+          examples:
+            - false
+        x:
+          type: [number, "null"]
+          description: Horizontal position of the stop on the campus map. `null` when unknown.
+          examples:
+            - 39.37
+        y:
+          type: [number, "null"]
+          description: Vertical position of the stop on the campus map. `null` when unknown.
+          examples:
+            - 24.84
+        has_bench:
+          type: boolean
+          examples:
+            - true
+        has_display:
+          type: boolean
+          examples:
+            - true
+        is_transfer:
+          type: boolean
+          readOnly: true
+          description: >
+            `true` when routes of at least two different lines pass through the
+            stop. Computed by the server from routes, never sent by the client.
+          examples:
+            - true
+
+    StopInput:
+      type: object
+      required:
+        - name
+        - wheelchair_accessible
+        - has_shelter
+        - has_ticket_machine
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          examples:
+            - Cejl
+        image_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 255
+          examples:
+            - https://example.com/stops/cejl.jpg
+        wheelchair_accessible:
+          type: boolean
+          examples:
+            - true
+        has_shelter:
+          type: boolean
+          examples:
+            - true
+        has_ticket_machine:
+          type: boolean
+          examples:
+            - false
+        x:
+          type: [number, "null"]
+          description: Horizontal position on the campus map. Defaults to `null`.
+          examples:
+            - 39.37
+        y:
+          type: [number, "null"]
+          description: Vertical position on the campus map. Defaults to `null`.
+          examples:
+            - 24.84
+        has_bench:
+          type: boolean
+          default: false
+          examples:
+            - true
+        has_display:
+          type: boolean
+          default: false
+          examples:
+            - true
+
+    Line:
+      type: object
+      description: Line as defined in phase 3.
+      required: [id, number, name, type, color]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        number:
+          type: string
+          maxLength: 20
+          examples:
+            - B
+        name:
+          type: string
+          maxLength: 255
+          examples:
+            - Yellow Line
+        type:
+          type: string
+          maxLength: 50
+          examples:
+            - metro
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          examples:
+            - "#F4C542"
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          examples:
+            - Stop not found
+
+    ValidationError:
+      type: object
+      required:
+        - error
+        - details
+      properties:
+        error:
+          type: string
+          examples:
+            - Invalid request data
+        details:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/FieldError"
+
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Name of the invalid field from the request body.
+          examples:
+            - image_url
+        message:
+          type: string
+          description: Why the value is invalid.
+          examples:
+            - Must be a valid URL
+
+    StopInUseError:
+      type: object
+      required:
+        - error
+        - lines
+      properties:
+        error:
+          type: string
+          examples:
+            - Stop is used by lines B, C
+        lines:
+          type: array
+          minItems: 1
+          description: Lines with at least one route through this stop.
+          items:
+            $ref: "#/components/schemas/Line"

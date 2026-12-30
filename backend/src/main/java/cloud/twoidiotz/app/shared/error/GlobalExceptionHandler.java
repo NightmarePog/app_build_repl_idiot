@@ -2,6 +2,7 @@ package cloud.twoidiotz.app.shared.error;
 
 import cloud.twoidiotz.app.v1.domain.line.LineNotFoundException;
 import cloud.twoidiotz.app.v1.domain.station.StationNotFoundException;
+import cloud.twoidiotz.app.v1.domain.trip.TripNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,6 +31,12 @@ public class GlobalExceptionHandler {
   @ResponseStatus(HttpStatus.NOT_FOUND)
   public ApiError stopNotFound() {
     return new ApiError("Stop not found");
+  }
+
+  @ExceptionHandler(TripNotFoundException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public ApiError tripNotFound() {
+    return new ApiError("Trip not found");
   }
 
   @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})

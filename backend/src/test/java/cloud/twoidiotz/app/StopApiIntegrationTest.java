@@ -2,20 +2,24 @@ package cloud.twoidiotz.app;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import cloud.twoidiotz.app.v1.domain.station.StationModel;
 import cloud.twoidiotz.app.v1.domain.station.StationRepository;
-import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.*;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -51,7 +55,12 @@ class StopApiIntegrationTest {
               "image_url",
               "wheelchair_accessible",
               "has_shelter",
-              "has_ticket_machine"),
+              "has_ticket_machine",
+              "x",
+              "y",
+              "has_bench",
+              "has_display",
+              "is_transfer"),
           new HashSet<>(body.propertyNames()));
       assertTrue(body.get("image_url").isNull());
       assertEquals("Cejl", body.get("name").asString());
@@ -84,120 +93,188 @@ class StopApiIntegrationTest {
   }
 
   @Test
-  void replacementPreservesInternalFieldsAndClearsOmittedImage() throws Exception {
-    var station = new StationModel();
-    station.setName("Internal station");
-    station.setX(new BigDecimal("12.3"));
-    station.setY(new BigDecimal("45.6"));
-    station.setTransfer(true);
-    station.setHasBench(true);
-    station.setHasDisplay(true);
-    station.setImageUrl("https://example.com/old.png");
-    var id = stations.saveAndFlush(station).getId();
+  void replacementResetsEverythingTheInputLeavesOut() throws Exception {
+    var full =
+        """
+        {"name":"Cejl","image_url":"https://example.com/old.png","wheelchair_accessible":true,
+         "has_shelter":true,"has_ticket_machine":true,"x":-12.5,"y":39.123456789012345,
+         "has_bench":true,"has_display":true}
+        """;
+    var created = mapper.readTree(request("POST", "/stops", full).body());
+    var id = created.get("id").asLong();
     try {
-      assertEquals(200, request("PUT", "/stops/" + id, INPUT).statusCode());
-      var saved = stations.findById(id).orElseThrow();
-      assertNull(saved.getImageUrl());
-      assertEquals(0, station.getX().compareTo(saved.getX()));
-      assertEquals(0, station.getY().compareTo(saved.getY()));
-      assertTrue(saved.isTransfer());
-      assertTrue(saved.isHasBench());
-      assertTrue(saved.isHasDisplay());
-      var explicit =
-          INPUT.replace("\"name\":", "\"image_url\":\"https://example.com/new.png\",\"name\":");
-      assertEquals(200, request("PUT", "/stops/" + id, explicit).statusCode());
-      assertEquals(
-          "https://example.com/new.png", stations.findById(id).orElseThrow().getImageUrl());
-      assertEquals(
-          200,
-          request("PUT", "/stops/" + id, INPUT.replace("\"name\":", "\"image_url\":null,\"name\":"))
-              .statusCode());
-      for (var invalid :
-          new String[] {
-            "{}",
-            INPUT.replace("\"Cejl\"", "\"\""),
-            INPUT.replace("\"Cejl\"", "\"" + "x".repeat(256) + "\""),
-            INPUT.replace("\"wheelchair_accessible\":true,", ""),
-            INPUT.replace("\"has_shelter\":true,", ""),
-            INPUT.replace(",\"has_ticket_machine\":false", ""),
-            INPUT.replace("true", "null"),
-            "{",
-            "null"
-          }) {
-        assertEquals(400, request("POST", "/stops", invalid).statusCode(), invalid);
-        assertEquals(400, request("PUT", "/stops/" + id, invalid).statusCode(), invalid);
+      var expected = (ObjectNode) mapper.readTree(full);
+      expected.put("id", id).put("is_transfer", false);
+      assertEquals(fields(expected), fields(created));
+      var replaced = request("PUT", "/stops/" + id, INPUT);
+      assertEquals(200, replaced.statusCode(), replaced.body());
+      var stop = mapper.readTree(replaced.body());
+      for (var field : List.of("image_url", "x", "y")) assertTrue(stop.get(field).isNull(), field);
+      for (var field : List.of("has_bench", "has_display", "has_ticket_machine")) {
+        assertFalse(stop.get(field).asBoolean(), field);
       }
-      assertEquals(400, request("GET", "/stops/not-an-id", null).statusCode());
-      assertEquals("Cejl", stations.findById(id).orElseThrow().getName());
+      assertEquals(stop, mapper.readTree(request("GET", "/stops/" + id, null).body()));
+      var nulls = input().putNull("image_url").putNull("x").putNull("y");
+      assertEquals(200, request("PUT", "/stops/" + id, nulls.toString()).statusCode());
     } finally {
       stations.deleteById(id);
     }
   }
 
   @Test
-  void validatesStrictInputsWithoutChangingStoredStops() throws Exception {
+  void invalidDataNamesTheFieldAndChangesNothing() throws Exception {
     var created = request("POST", "/stops", INPUT);
     var id = mapper.readTree(created.body()).get("id").asLong();
+    var count = stations.count();
     try {
-      var invalid = new java.util.ArrayList<String>();
+      var invalid = new ArrayList<Map.Entry<String, String>>();
       for (var field :
-          new String[] {"name", "wheelchair_accessible", "has_shelter", "has_ticket_machine"}) {
-        var missing = (tools.jackson.databind.node.ObjectNode) mapper.readTree(INPUT);
-        missing.remove(field);
-        invalid.add(missing.toString());
-        for (var value : new String[] {"null", "42", "[]", "{}", "\"true\""}) {
-          if (field.equals("name") && value.equals("\"true\"")) continue;
-          var wrong = (tools.jackson.databind.node.ObjectNode) mapper.readTree(INPUT);
-          wrong.set(field, mapper.readTree(value));
-          invalid.add(wrong.toString());
+          List.of("name", "wheelchair_accessible", "has_shelter", "has_ticket_machine")) {
+        invalid.add(Map.entry(field, input().without(field).toString()));
+        for (var value : List.of("null", "42", "0", "[]", "{}", "\"\"")) {
+          invalid.add(Map.entry(field, with(field, value)));
         }
       }
+      for (var value : List.of("null", "\"true\"", "1")) {
+        invalid.add(Map.entry("has_bench", with("has_bench", value)));
+        invalid.add(Map.entry("has_display", with("has_display", value)));
+      }
+      for (var value : List.of("\"  \"", "\"a\\u0000b\"", "\"a\\nb\"", text("x".repeat(256)))) {
+        invalid.add(Map.entry("name", with("name", value)));
+      }
       for (var image :
-          new String[] {
-            "",
-            "images/test.png",
-            "/image.png",
-            "not a URL",
-            "https://",
-            "https://example.com/" + "x".repeat(236)
-          }) {
-        var input = (tools.jackson.databind.node.ObjectNode) mapper.readTree(INPUT);
-        input.put("image_url", image);
-        invalid.add(input.toString());
+          List.of(
+              "",
+              " ",
+              "images/test.png",
+              "/image.png",
+              "not a URL",
+              "https://",
+              "mailto:a@example.com",
+              "javascript:alert(1)",
+              "https://example.com/a b.png",
+              "https://example.com/" + "x".repeat(236))) {
+        invalid.add(Map.entry("image_url", with("image_url", text(image))));
       }
-      for (var extra : new String[] {"id", "unknown", "imageUrl"}) {
-        var input = (tools.jackson.databind.node.ObjectNode) mapper.readTree(INPUT);
-        input.put(extra, 1);
-        invalid.add(input.toString());
+      invalid.add(Map.entry("image_url", with("image_url", "false")));
+      for (var value : List.of("\"1\"", "true", "[]", "1e999", "-1e999", "1000001", "-1000001")) {
+        invalid.add(Map.entry("x", with("y", "1").replace("{", "{\"x\":" + value + ",")));
       }
-      invalid.add(INPUT.replace("\"name\":", "\"image_url\":false,\"name\":"));
-      invalid.add(INPUT.replace("\"Cejl\"", "false"));
-      invalid.add(INPUT.replace("\"Cejl\"", "\"\""));
-      invalid.add(INPUT.replace("Cejl", "x".repeat(256)));
-      invalid.addAll(java.util.List.of("null", "[]", "{", ""));
-      for (var input : invalid) {
-        assertError(400, request("POST", "/stops", input));
-        assertError(400, request("PUT", "/stops/" + id, input));
+      invalid.add(Map.entry("y", with("x", "1")));
+      invalid.add(Map.entry("x", with("y", "1")));
+      for (var extra : List.of("id", "is_transfer", "imageUrl", "unknown")) {
+        invalid.add(Map.entry(extra, with(extra, "1")));
       }
+      for (var body : List.of("null", "[]", "{", "", "5")) invalid.add(Map.entry("body", body));
+
+      for (var entry : invalid) {
+        assertInvalid(entry.getKey(), request("POST", "/stops", entry.getValue()), entry);
+        assertInvalid(entry.getKey(), request("PUT", "/stops/" + id, entry.getValue()), entry);
+      }
+      assertEquals(count, stations.count());
       assertEquals(
           mapper.readTree(created.body()),
           mapper.readTree(request("GET", "/stops/" + id, null).body()));
+    } finally {
+      stations.deleteById(id);
+    }
+  }
+
+  @Test
+  void everyWrongFieldIsReportedAtOnce() throws Exception {
+    var response =
+        request("POST", "/stops", "{\"name\":\"\",\"image_url\":\"nope\",\"has_shelter\":true}");
+    var details = mapper.readTree(response.body()).get("details");
+    assertEquals(
+        List.of("has_ticket_machine", "image_url", "name", "wheelchair_accessible"),
+        details.valueStream().map(detail -> detail.get("field").asString()).toList());
+    assertEquals("Must be a valid URL", details.get(1).get("message").asString());
+    assertEquals("Is required", details.get(0).get("message").asString());
+  }
+
+  @Test
+  void acceptsTheLongestValuesAndUrlsInAnyCase() throws Exception {
+    var id = mapper.readTree(request("POST", "/stops", INPUT).body()).get("id").asLong();
+    try {
       for (var image :
-          new String[] {
-            "https://example.com/stops/cejl.jpg", "https://example.com/" + "x".repeat(235)
-          }) {
-        var input = (tools.jackson.databind.node.ObjectNode) mapper.readTree(INPUT);
-        input.put("name", "x".repeat(254) + (image.length() % 10));
-        input.put("image_url", image);
-        var result = request("POST", "/stops", input.toString());
-        assertEquals(201, result.statusCode(), result.body());
-        var newId = mapper.readTree(result.body()).get("id").asLong();
-        stations.deleteById(newId);
-        assertEquals(200, request("PUT", "/stops/" + id, input.toString()).statusCode());
+          List.of(
+              "https://example.com/stops/cejl.jpg",
+              "HTTPS://EXAMPLE.com/a.png",
+              "https://example.com/" + "x".repeat(235))) {
+        var input = input().put("name", "x".repeat(255)).put("image_url", image);
+        var saved = request("PUT", "/stops/" + id, input.toString());
+        assertEquals(200, saved.statusCode(), saved.body());
+        assertEquals(image, mapper.readTree(saved.body()).get("image_url").asString());
       }
     } finally {
       stations.deleteById(id);
     }
+  }
+
+  @Test
+  void twoStopsCannotShareAName() throws Exception {
+    var id = mapper.readTree(request("POST", "/stops", INPUT).body()).get("id").asLong();
+    try {
+      for (var name : List.of("Kernel Hub", " kernel hub ")) {
+        var taken = input().put("name", name).toString();
+        assertInvalid("name", request("POST", "/stops", taken), name);
+        assertInvalid("name", request("PUT", "/stops/" + id, taken), name);
+      }
+      // Its own name in another case is not a conflict.
+      var renamed = input().put("name", "CEJL").toString();
+      assertEquals(200, request("PUT", "/stops/" + id, renamed).statusCode());
+    } finally {
+      stations.deleteById(id);
+    }
+  }
+
+  @Test
+  void aStopOnARouteCannotBeDeleted() throws Exception {
+    var hub = stop("Kernel Hub");
+    var path = "/stops/" + hub.get("id").asLong();
+    var response = request("DELETE", path, null);
+    assertEquals(409, response.statusCode());
+    var body = mapper.readTree(response.body());
+    assertEquals(Set.of("error", "lines"), new HashSet<>(body.propertyNames()));
+    assertEquals("Stop is used by lines B, C", body.get("error").asString());
+    assertEquals(
+        Set.of("id", "number", "name", "type", "color"),
+        new HashSet<>(body.get("lines").get(0).propertyNames()));
+    assertEquals(hub, mapper.readTree(request("GET", path, null).body()));
+    var single = request("DELETE", "/stops/" + stop("Pixel Park").get("id").asLong(), null);
+    assertEquals("Stop is used by line A", mapper.readTree(single.body()).get("error").asString());
+  }
+
+  @Test
+  void aRenamedStopStaysOnItsRoutesTripsAndDepartures() throws Exception {
+    var hub = (ObjectNode) stop("Kernel Hub");
+    var id = hub.get("id").asLong();
+    var path = "/stops/" + id;
+    var departures = mapper.readTree(request("GET", path + "/departures", null).body());
+    var trip = departures.get(0).get("trip_id").asLong();
+    var line = mapper.readTree(request("GET", path + "/lines", null).body()).get(0).get("id");
+    var before =
+        List.of(
+            request("GET", "/lines/" + line.asLong(), null).body(),
+            request("GET", "/trips/" + trip, null).body());
+    var original = hub.deepCopy();
+    original.remove(List.of("id", "is_transfer"));
+    try {
+      var renamed = original.deepCopy().put("name", "Renamed Hub");
+      assertEquals(200, request("PUT", path, renamed.toString()).statusCode());
+      assertTrue(stop("Renamed Hub").get("is_transfer").asBoolean());
+      assertEquals(
+          before.stream().map(body -> body.replace("Kernel Hub", "Renamed Hub")).toList(),
+          List.of(
+              request("GET", "/lines/" + line.asLong(), null).body(),
+              request("GET", "/trips/" + trip, null).body()));
+      assertEquals(departures, mapper.readTree(request("GET", path + "/departures", null).body()));
+    } finally {
+      assertEquals(200, request("PUT", path, original.toString()).statusCode());
+    }
+    // Saving the form unchanged keeps the seeded image a local path, not this host's address.
+    assertEquals(
+        "/api/v1/stops-images/kernelHub.png", stations.findById(id).orElseThrow().getImageUrl());
   }
 
   @Test
@@ -257,6 +334,45 @@ class StopApiIntegrationTest {
     assertEquals(Set.of("error"), new HashSet<>(body.propertyNames()));
     assertTrue(body.get("error").isString());
     assertFalse(body.get("error").asString().isEmpty());
+  }
+
+  private void assertInvalid(String field, HttpResponse<String> response, Object label)
+      throws Exception {
+    assertEquals(422, response.statusCode(), label + " " + response.body());
+    var body = mapper.readTree(response.body());
+    assertEquals(Set.of("error", "details"), new HashSet<>(body.propertyNames()));
+    assertEquals("Invalid request data", body.get("error").asString());
+    assertEquals(
+        List.of(field),
+        body.get("details").valueStream().map(d -> d.get("field").asString()).toList(),
+        label + " " + response.body());
+    assertFalse(body.get("details").get(0).get("message").asString().isBlank());
+  }
+
+  private ObjectNode input() {
+    return (ObjectNode) mapper.readTree(INPUT);
+  }
+
+  private String with(String field, String json) {
+    return input().set(field, mapper.readTree(json)).toString();
+  }
+
+  private String text(String value) {
+    return mapper.writeValueAsString(value);
+  }
+
+  private static Map<String, String> fields(JsonNode stop) {
+    return stop.propertyStream()
+        .collect(Collectors.toMap(Map.Entry::getKey, field -> field.getValue().toString()));
+  }
+
+  private JsonNode stop(String name) throws Exception {
+    return mapper
+        .readTree(request("GET", "/stops", null).body())
+        .valueStream()
+        .filter(stop -> stop.get("name").asString().equals(name))
+        .findFirst()
+        .orElseThrow();
   }
 
   private HttpResponse<String> request(String method, String path, String body) throws Exception {

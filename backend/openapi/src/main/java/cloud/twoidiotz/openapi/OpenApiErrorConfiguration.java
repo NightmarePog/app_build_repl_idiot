@@ -1,6 +1,7 @@
 package cloud.twoidiotz.openapi;
 
 import cloud.twoidiotz.app.shared.error.ApiError;
+import cloud.twoidiotz.app.shared.error.ValidationError;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.Content;
@@ -11,6 +12,7 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.ApplicationContext;
@@ -23,7 +25,10 @@ import org.springframework.web.method.HandlerMethod;
 public class OpenApiErrorConfiguration {
   @Bean
   OpenApiCustomizer errorSchema() {
-    return api -> ModelConverters.getInstance(true).read(ApiError.class).forEach(api::schema);
+    return api ->
+        Stream.of(ApiError.class, ValidationError.class)
+            .flatMap(type -> ModelConverters.getInstance(true).readAll(type).entrySet().stream())
+            .forEach(schema -> api.schema(schema.getKey(), schema.getValue()));
   }
 
   @Bean
@@ -35,6 +40,7 @@ public class OpenApiErrorConfiguration {
               ignored -> {
                 addBadRequestResponse(operation, handler, advice);
                 addNotFoundResponse(operation, handler, advice);
+                addInvalidBodyResponse(operation, handler, advice);
               });
       return operation;
     };
@@ -42,12 +48,33 @@ public class OpenApiErrorConfiguration {
 
   private static void addBadRequestResponse(
       Operation operation, HandlerMethod handler, List<AdviceErrorResponses> advice) {
+    // Where an invalid body answers 422, only the ID is left to answer 400.
+    var bodyApart = supports(advice, handler, 422);
     Optional.of(handler)
-        .filter(ResourceErrorRules::acceptsInput)
+        .filter(
+            bodyApart ? ResourceErrorRules::acceptsPathOrQuery : ResourceErrorRules::acceptsInput)
         .filter(value -> supports(advice, value, 400))
-        .map(value -> ResourceNames.singular(value, ""))
-        .map(OpenApiErrorConfiguration::badRequestDescription)
+        .map(
+            value ->
+                "Invalid " + ResourceNames.singular(value, "").toLowerCase(Locale.ROOT) + " ID")
+        .map(description -> bodyApart ? description : description + " or input data")
         .ifPresent(description -> addErrorResponse(operation, "400", description));
+  }
+
+  private static void addInvalidBodyResponse(
+      Operation operation, HandlerMethod handler, List<AdviceErrorResponses> advice) {
+    Optional.of(handler)
+        .filter(ResourceErrorRules::acceptsBody)
+        .filter(value -> supports(advice, value, 422))
+        .ifPresent(
+            ignored ->
+                responses(operation)
+                    .computeIfAbsent(
+                        "422",
+                        status ->
+                            response(
+                                "The request body is invalid. Nothing is saved.",
+                                "ValidationError")));
   }
 
   private static void addNotFoundResponse(
@@ -64,13 +91,9 @@ public class OpenApiErrorConfiguration {
     return advice.stream().anyMatch(value -> value.supports(handler.getBeanType(), status));
   }
 
-  private static String badRequestDescription(String resource) {
-    return "Invalid " + resource.toLowerCase(Locale.ROOT) + " ID or input data";
-  }
-
   static void addErrorResponse(Operation operation, String status, String description) {
     // An explicitly documented response takes precedence over the shared default.
-    responses(operation).computeIfAbsent(status, ignored -> response(description));
+    responses(operation).computeIfAbsent(status, ignored -> response(description, "Error"));
   }
 
   private static ApiResponses responses(Operation operation) {
@@ -78,14 +101,14 @@ public class OpenApiErrorConfiguration {
         .orElseGet(() -> operation.responses(new ApiResponses()).getResponses());
   }
 
-  private static ApiResponse response(String description) {
-    return new ApiResponse().description(description).content(errorContent());
+  private static ApiResponse response(String description, String schema) {
+    return new ApiResponse().description(description).content(errorContent(schema));
   }
 
-  private static Content errorContent() {
+  private static Content errorContent(String schema) {
     return new Content()
         .addMediaType(
             "application/json",
-            new MediaType().schema(new Schema<>().$ref("#/components/schemas/Error")));
+            new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + schema)));
   }
 }

@@ -93,7 +93,18 @@ const stopInput = {
   has_shelter: true,
   has_ticket_machine: false
 };
-const stopResponse = { ...stopInput, id: 12, image_url: null };
+const stopResponse = {
+  ...stopInput,
+  id: 12,
+  image_url: null,
+  x: 39.37,
+  y: 24.84,
+  has_bench: true,
+  has_display: false,
+  is_transfer: false
+};
+/** What an input without the optional flags means. */
+const defaults = { has_bench: false, has_display: false };
 
 test('station responses require every field and preserve safe numeric IDs', () => {
   assert.equal(
@@ -166,7 +177,11 @@ for (const invalid of [
 
 test('station input validates URLs, types and unknown fields', () => {
   for (const image_url of [null, 'https://example.com/stop.png']) {
-    assert.deepEqual(zStopInput.parse({ ...stopInput, image_url }), { ...stopInput, image_url });
+    assert.deepEqual(zStopInput.parse({ ...stopInput, image_url }), {
+      ...stopInput,
+      ...defaults,
+      image_url
+    });
   }
   for (const image_url of [
     '',
@@ -180,6 +195,9 @@ test('station input validates URLs, types and unknown fields', () => {
   for (const invalid of [
     { ...stopInput, unknown: 1 },
     { ...stopInput, name: '' },
+    { ...stopInput, x: '39.37' },
+    { ...stopInput, has_bench: null },
+    { ...stopInput, is_transfer: true },
     { ...stopInput, has_shelter: 'true' }
   ]) {
     assert.equal(zStopInput.safeParse(invalid).success, false);

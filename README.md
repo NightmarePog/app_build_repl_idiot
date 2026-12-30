@@ -109,8 +109,20 @@ a používá tajnou proměnnou `POSTGRES_PASSWORD`.
 - Seed (V11) načte `trips.json` a `stop_times.json` beze změn. Reference `L001`/`R00101` přiřadí
   linkám a trasám ze sítě fáze 3 výslovným seznamem (číslo linky, směr, reference); když některý spoj na existující
   trasu nebo zastávku nesedí, nasazení selže.
-- Smazání zastávky (`DELETE /stops/{id}`) funguje jako ve fázi 3 (204): zmizí i její časy a
-  spoj, kterému zůstane méně než dvě zastávky.
+
+## Správa sítě (fáze 5)
+
+- Zápisy (`POST`, `PUT`, `DELETE` na `/stops`, `/routes` a `/trips`) vrací u špatných dat `422`
+  s polem `details`: název pole a důvod. Neplatné ID vrací `400`, neexistující záznam `404`.
+- Zastávku na trase nejde smazat: `409` vrátí i seznam linek, které přes ni jedou. Totéž hlídá
+  databáze (`ON DELETE RESTRICT`, V25). Úprava zastávky její vazby nemění.
+- Přestupní zastávka se počítá z tras při čtení, neukládá se.
+- Trasu, po které jezdí spoje, nejde smazat ani jí změnit zastávky (`409`), nejdřív se musí
+  smazat spoje.
+- Pravidla jízdního řádu kontroluje `Timetable` před uložením, aby odpověď uměla říct, které pole
+  je špatně; stejná pravidla drží i triggery v databázi.
+- Mapa kreslí zastávky ze souřadnic `x` a `y` z API, takže přesun v administraci se na mapě hned
+  projeví. Převod na zeměpisnou polohu je v `frontend/src/lib/features/network/place.ts`.
 
 ## Lokální vývoj frontendu
 

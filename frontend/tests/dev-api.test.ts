@@ -98,7 +98,7 @@ test('dev stop mutations persist in memory and validate inputs', async ({ reques
     has_shelter: false,
     has_ticket_machine: true
   };
-  expect((await request.post('/api/v1/stops', { data: {} })).status()).toBe(400);
+  expect((await request.post('/api/v1/stops', { data: {} })).status()).toBe(422);
   const created = await request.post('/api/v1/stops', { data: input });
   expect(created.status()).toBe(201);
   const stop = zStop.parse(await created.json());
@@ -132,8 +132,13 @@ test('dev API returns contract errors for invalid input and IDs', async ({ reque
         await request.post('/api/v1/stops', { data }),
         await request.put(path, { data })
       ]) {
-        expect(response.status()).toBe(400);
-        expect(await response.json()).toEqual({ error: expect.any(String) });
+        expect(response.status()).toBe(422);
+        expect(await response.json()).toEqual({
+          error: 'Invalid request data',
+          details: expect.arrayContaining([
+            { field: expect.any(String), message: expect.any(String) }
+          ])
+        });
       }
     }
     for (const method of ['GET', 'PUT', 'DELETE']) {

@@ -88,7 +88,6 @@ class StationIntegrationTest {
   void persistsEveryFieldAndGeneratesUniqueIds() {
     var station = station();
     station.setImageUrl("https://example.com/station.jpg");
-    station.setTransfer(true);
     station.setWheelchairAccessible(true);
     station.setHasShelter(true);
     station.setHasBench(false);
@@ -108,7 +107,7 @@ class StationIntegrationTest {
     assertEquals("https://example.com/station.jpg", loaded.getImageUrl());
     assertEquals(0, new BigDecimal("-12.345678").compareTo(loaded.getX()));
     assertEquals(0, new BigDecimal("98.765432").compareTo(loaded.getY()));
-    assertTrue(loaded.isTransfer());
+    assertFalse(loaded.isTransfer(), "no line stops there yet");
     assertTrue(loaded.isWheelchairAccessible());
     assertTrue(loaded.isHasShelter());
     assertFalse(loaded.isHasBench());

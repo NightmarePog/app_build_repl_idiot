@@ -1,21 +1,18 @@
 package cloud.twoidiotz.app.v1.domain.connection;
 
+import cloud.twoidiotz.app.shared.sql.SqlFile;
 import cloud.twoidiotz.app.v1.domain.line.RouteDirection;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** Reads the whole timetable (it is small) for one planner search. */
 @Repository
 class ConnectionRepository {
-  private static final String CALLS = sql();
+  private static final String CALLS = SqlFile.read("connection/calls.sql");
 
   record Line(long id, String number, String name, String type, String color) {}
 
@@ -78,14 +75,5 @@ class ConnectionRepository {
             .map(entry -> new Planner.Trip(entry.getKey(), List.copyOf(entry.getValue())))
             .toList();
     return new Timetable(trips, stops, planned);
-  }
-
-  private static String sql() {
-    try {
-      return new ClassPathResource("sql/connection/calls.sql")
-          .getContentAsString(StandardCharsets.UTF_8);
-    } catch (IOException exception) {
-      throw new UncheckedIOException("Cannot read SQL resource calls.sql", exception);
-    }
   }
 }

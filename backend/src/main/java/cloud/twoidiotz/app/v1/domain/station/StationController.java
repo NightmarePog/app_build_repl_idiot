@@ -5,6 +5,9 @@ import cloud.twoidiotz.app.shared.api.ApiGet;
 import cloud.twoidiotz.app.shared.api.ApiPost;
 import cloud.twoidiotz.app.shared.api.ApiPut;
 import cloud.twoidiotz.app.shared.api.ApiResource;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -12,6 +15,7 @@ import java.net.URI;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,13 +45,22 @@ public class StationController {
   @ApiPut(
       value = "/stops/{id}",
       description =
-          "Replaces the editable data of an existing stop. The complete StopInput object must be provided.")
+          "Replaces the editable data of an existing stop. The complete StopInput object must be"
+              + " provided. The stop keeps its ID and stays on all routes and in all timetables it"
+              + " belongs to.")
   public StationResponse update(
       @PathVariable @Min(1) long id, @Valid @RequestBody StationRequest input) {
     return stations.update(id, input);
   }
 
   @ApiDelete("/stops/{id}")
+  @ApiResponse(
+      responseCode = "409",
+      description = "The stop lies on at least one route and cannot be deleted",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = StopInUseResponse.class)))
   public void delete(@PathVariable @Min(1) long id) {
     stations.delete(id);
   }

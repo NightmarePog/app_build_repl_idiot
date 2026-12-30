@@ -151,6 +151,17 @@ export type Error = {
     error: string;
 };
 
+export type FieldError = {
+    /**
+     * Name of the invalid field from the request body.
+     */
+    field: string;
+    /**
+     * Why the value is invalid.
+     */
+    message: string;
+};
+
 export type HealthResponse = {
     status: 'ok';
 };
@@ -212,6 +223,33 @@ export type Route = {
     stops: Array<RouteStop>;
 };
 
+export type RouteCall = {
+    stop: StopSummary;
+    /**
+     * 1-based position on the route.
+     */
+    stop_order: number;
+};
+
+export type RouteDetail = {
+    direction: 'outbound' | 'inbound';
+    id: number;
+    line_id: number;
+    /**
+     * Stops in travel order.
+     */
+    stops: Array<RouteCall>;
+};
+
+export type RouteInput = {
+    direction: 'outbound' | 'inbound';
+    line_id: number;
+    /**
+     * Stop IDs in travel order, each at most once.
+     */
+    stop_ids: Array<number>;
+};
+
 export type RouteStop = {
     /**
      * Stop ID
@@ -225,26 +263,72 @@ export type RouteStop = {
 };
 
 export type Stop = {
+    has_bench: boolean;
+    has_display: boolean;
     has_shelter: boolean;
     has_ticket_machine: boolean;
     readonly id: number;
     image_url: string | null;
+    /**
+     * `true` when routes of at least two different lines pass through the stop. Computed by the server from routes, never sent by the client.
+     */
+    readonly is_transfer: boolean;
     name: string;
     wheelchair_accessible: boolean;
+    /**
+     * Horizontal position of the stop on the campus map. `null` when unknown.
+     */
+    x: number | null;
+    /**
+     * Vertical position of the stop on the campus map. `null` when unknown.
+     */
+    y: number | null;
+};
+
+export type StopInUseError = {
+    error: string;
+    /**
+     * Lines with at least one route through this stop.
+     */
+    lines: Array<Line>;
 };
 
 export type StopInput = {
+    has_bench?: boolean;
+    has_display?: boolean;
     has_shelter: boolean;
     has_ticket_machine: boolean;
     image_url?: string | null;
     name: string;
     wheelchair_accessible: boolean;
+    /**
+     * Horizontal position on the campus map. Defaults to `null`.
+     */
+    x?: number | null;
+    /**
+     * Vertical position on the campus map. Defaults to `null`.
+     */
+    y?: number | null;
 };
 
 export type StopSummary = {
     id: number;
     image_url: string | null;
     name: string;
+};
+
+export type StopTimeInput = {
+    /**
+     * Calendar days after the day the trip starts.
+     */
+    arrival_day_offset: number;
+    arrival_time: string;
+    /**
+     * Calendar days after the day the trip starts.
+     */
+    departure_day_offset: number;
+    departure_time: string;
+    stop_id: number;
 };
 
 export type TeamResponse = {
@@ -275,6 +359,14 @@ export type TripDetail = {
      * Timetabled stops in route order (ascending `stop_order`). A trip has at least two stops (the contract only requires one).
      */
     stops: Array<TripStopTime>;
+};
+
+export type TripInput = {
+    route_id: number;
+    /**
+     * Calls at the stops of the route, in its order.
+     */
+    stops: Array<StopTimeInput>;
 };
 
 export type TripStopTime = {
@@ -334,6 +426,11 @@ export type TripSummary = {
 export type User = {
     id: number;
     username: string;
+};
+
+export type ValidationError = {
+    details: Array<FieldError>;
+    error: string;
 };
 
 /**
@@ -478,11 +575,29 @@ export type LineDetailWritable = {
 };
 
 export type StopWritable = {
+    has_bench: boolean;
+    has_display: boolean;
     has_shelter: boolean;
     has_ticket_machine: boolean;
     image_url: string | null;
     name: string;
     wheelchair_accessible: boolean;
+    /**
+     * Horizontal position of the stop on the campus map. `null` when unknown.
+     */
+    x: number | null;
+    /**
+     * Vertical position of the stop on the campus map. `null` when unknown.
+     */
+    y: number | null;
+};
+
+export type StopInUseErrorWritable = {
+    error: string;
+    /**
+     * Lines with at least one route through this stop.
+     */
+    lines: Array<LineWritable>;
 };
 
 export type TripDetailWritable = {
@@ -874,6 +989,157 @@ export type ListLineTripsResponses = {
 
 export type ListLineTripsResponse = ListLineTripsResponses[keyof ListLineTripsResponses];
 
+export type CreateRouteData = {
+    body: RouteInput;
+    path?: never;
+    query?: never;
+    url: '/routes';
+};
+
+export type CreateRouteErrors = {
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+    /**
+     * The request body is invalid. Nothing is saved.
+     */
+    422: ValidationError;
+};
+
+export type CreateRouteError = CreateRouteErrors[keyof CreateRouteErrors];
+
+export type CreateRouteResponses = {
+    /**
+     * Route created successfully
+     */
+    201: RouteDetail;
+};
+
+export type CreateRouteResponse = CreateRouteResponses[keyof CreateRouteResponses];
+
+export type DeleteRouteData = {
+    body?: never;
+    path: {
+        /**
+         * Route ID
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/routes/{id}';
+};
+
+export type DeleteRouteErrors = {
+    /**
+     * Invalid route ID
+     */
+    400: Error;
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+    /**
+     * Route not found
+     */
+    404: Error;
+    /**
+     * The route has trips and cannot be deleted
+     */
+    409: Error;
+};
+
+export type DeleteRouteError = DeleteRouteErrors[keyof DeleteRouteErrors];
+
+export type DeleteRouteResponses = {
+    /**
+     * Route deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteRouteResponse = DeleteRouteResponses[keyof DeleteRouteResponses];
+
+export type GetRouteData = {
+    body?: never;
+    path: {
+        /**
+         * Route ID
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/routes/{id}';
+};
+
+export type GetRouteErrors = {
+    /**
+     * Invalid route ID
+     */
+    400: Error;
+    /**
+     * Route not found
+     */
+    404: Error;
+};
+
+export type GetRouteError = GetRouteErrors[keyof GetRouteErrors];
+
+export type GetRouteResponses = {
+    /**
+     * Route detail
+     */
+    200: RouteDetail;
+};
+
+export type GetRouteResponse = GetRouteResponses[keyof GetRouteResponses];
+
+export type UpdateRouteData = {
+    body: RouteInput;
+    path: {
+        /**
+         * Route ID
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/routes/{id}';
+};
+
+export type UpdateRouteErrors = {
+    /**
+     * Invalid route ID
+     */
+    400: Error;
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+    /**
+     * Route not found
+     */
+    404: Error;
+    /**
+     * The route has trips that would no longer fit it
+     */
+    409: Error;
+    /**
+     * The request body is invalid. Nothing is saved.
+     */
+    422: ValidationError;
+};
+
+export type UpdateRouteError = UpdateRouteErrors[keyof UpdateRouteErrors];
+
+export type UpdateRouteResponses = {
+    /**
+     * Route updated successfully
+     */
+    200: RouteDetail;
+};
+
+export type UpdateRouteResponse = UpdateRouteResponses[keyof UpdateRouteResponses];
+
 export type GetStopsData = {
     body?: never;
     path?: never;
@@ -899,13 +1165,13 @@ export type CreateStopData = {
 
 export type CreateStopErrors = {
     /**
-     * Invalid stop ID or input data
-     */
-    400: Error;
-    /**
      * Missing, invalid or expired access token
      */
     401: Error;
+    /**
+     * The request body is invalid. Nothing is saved.
+     */
+    422: ValidationError;
 };
 
 export type CreateStopError = CreateStopErrors[keyof CreateStopErrors];
@@ -933,7 +1199,7 @@ export type DeleteStopData = {
 
 export type DeleteStopErrors = {
     /**
-     * Invalid stop ID or input data
+     * Invalid stop ID
      */
     400: Error;
     /**
@@ -944,6 +1210,10 @@ export type DeleteStopErrors = {
      * Stop not found
      */
     404: Error;
+    /**
+     * The stop lies on at least one route and cannot be deleted
+     */
+    409: StopInUseError;
 };
 
 export type DeleteStopError = DeleteStopErrors[keyof DeleteStopErrors];
@@ -971,7 +1241,7 @@ export type GetStopData = {
 
 export type GetStopErrors = {
     /**
-     * Invalid stop ID or input data
+     * Invalid stop ID
      */
     400: Error;
     /**
@@ -1005,7 +1275,7 @@ export type UpdateStopData = {
 
 export type UpdateStopErrors = {
     /**
-     * Invalid stop ID or input data
+     * Invalid stop ID
      */
     400: Error;
     /**
@@ -1016,6 +1286,10 @@ export type UpdateStopErrors = {
      * Stop not found
      */
     404: Error;
+    /**
+     * The request body is invalid. Nothing is saved.
+     */
+    422: ValidationError;
 };
 
 export type UpdateStopError = UpdateStopErrors[keyof UpdateStopErrors];
@@ -1110,6 +1384,70 @@ export type GetTeamResponses = {
 
 export type GetTeamResponse = GetTeamResponses[keyof GetTeamResponses];
 
+export type CreateTripData = {
+    body: TripInput;
+    path?: never;
+    query?: never;
+    url: '/trips';
+};
+
+export type CreateTripErrors = {
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+    /**
+     * The request body is invalid. Nothing is saved.
+     */
+    422: ValidationError;
+};
+
+export type CreateTripError = CreateTripErrors[keyof CreateTripErrors];
+
+export type CreateTripResponses = {
+    /**
+     * Trip created successfully
+     */
+    201: TripDetail;
+};
+
+export type CreateTripResponse = CreateTripResponses[keyof CreateTripResponses];
+
+export type DeleteTripData = {
+    body?: never;
+    path: {
+        tripId: number;
+    };
+    query?: never;
+    url: '/trips/{tripId}';
+};
+
+export type DeleteTripErrors = {
+    /**
+     * Invalid trip ID
+     */
+    400: Error;
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+    /**
+     * Trip not found (`{"error": "Trip not found"}`).
+     */
+    404: Error;
+};
+
+export type DeleteTripError = DeleteTripErrors[keyof DeleteTripErrors];
+
+export type DeleteTripResponses = {
+    /**
+     * Trip deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteTripResponse = DeleteTripResponses[keyof DeleteTripResponses];
+
 export type GetTripData = {
     body?: never;
     path: {
@@ -1140,3 +1478,42 @@ export type GetTripResponses = {
 };
 
 export type GetTripResponse = GetTripResponses[keyof GetTripResponses];
+
+export type UpdateTripData = {
+    body: TripInput;
+    path: {
+        tripId: number;
+    };
+    query?: never;
+    url: '/trips/{tripId}';
+};
+
+export type UpdateTripErrors = {
+    /**
+     * Invalid trip ID
+     */
+    400: Error;
+    /**
+     * Missing, invalid or expired access token
+     */
+    401: Error;
+    /**
+     * Trip not found (`{"error": "Trip not found"}`).
+     */
+    404: Error;
+    /**
+     * The request body is invalid. Nothing is saved.
+     */
+    422: ValidationError;
+};
+
+export type UpdateTripError = UpdateTripErrors[keyof UpdateTripErrors];
+
+export type UpdateTripResponses = {
+    /**
+     * Trip updated successfully
+     */
+    200: TripDetail;
+};
+
+export type UpdateTripResponse = UpdateTripResponses[keyof UpdateTripResponses];

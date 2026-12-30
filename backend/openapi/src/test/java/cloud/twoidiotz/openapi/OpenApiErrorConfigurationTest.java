@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import cloud.twoidiotz.app.shared.api.ApiGet;
 import cloud.twoidiotz.app.shared.api.ApiResource;
+import cloud.twoidiotz.app.shared.error.InvalidRequestHandler;
 import cloud.twoidiotz.app.v1.domain.station.StationController;
 import cloud.twoidiotz.app.v1.domain.station.StationExceptionHandler;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import java.util.Arrays;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,10 +24,9 @@ class OpenApiErrorConfigurationTest {
       var responses =
           customize(new StationController(null), method, new Operation(), true).getResponses();
       assertEquals("Stop not found", responses.get("404").getDescription());
-      assertEquals("Invalid stop ID or input data", responses.get("400").getDescription());
-      assertEquals(
-          "#/components/schemas/Error",
-          responses.get("404").getContent().get("application/json").getSchema().get$ref());
+      assertEquals("Invalid stop ID", responses.get("400").getDescription());
+      assertEquals("#/components/schemas/Error", schema(responses, "404"));
+      assertEquals(method.equals("update"), responses.containsKey("422"));
     }
   }
 
@@ -33,8 +34,8 @@ class OpenApiErrorConfigurationTest {
   void doesNotAdvertiseNotFoundForCreateOrErrorsForList() throws Exception {
     var create =
         customize(new StationController(null), "create", new Operation(), true).getResponses();
-    assertTrue(create.containsKey("400"));
-    assertFalse(create.containsKey("404"));
+    assertEquals(Set.of("422"), create.keySet());
+    assertEquals("#/components/schemas/ValidationError", schema(create, "422"));
     var list = new Operation().responses(new ApiResponses());
     customize(new StationController(null), "list", list, true);
     assertTrue(list.getResponses().isEmpty());
@@ -68,11 +69,16 @@ class OpenApiErrorConfigurationTest {
     assertTrue(operation.getResponses().containsKey("400"));
   }
 
+  private static String schema(ApiResponses responses, String status) {
+    return responses.get(status).getContent().get("application/json").getSchema().get$ref();
+  }
+
   private Operation customize(
       Object controller, String method, Operation operation, boolean withAdvice) throws Exception {
     try (var context = new GenericApplicationContext()) {
       if (withAdvice) {
         context.registerBean(StationExceptionHandler.class);
+        context.registerBean(InvalidRequestHandler.class);
       }
       context.refresh();
       var reflected =

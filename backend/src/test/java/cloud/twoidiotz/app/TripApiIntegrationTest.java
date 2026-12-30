@@ -317,12 +317,14 @@ class TripApiIntegrationTest {
   }
 
   @Test
-  void deletingAStopRemovesItsCallsAndTripsLeftWithoutATimetable() throws Exception {
-    // Phase-3 DELETE /stops/{id} keeps working on timetabled stops (it answers 204).
+  void takingAStopOffARouteRemovesItsCallsAndTripsLeftWithoutATimetable() throws Exception {
+    // The API refuses to delete a stop on a route; this is what removing it from the route does.
     try (var connection = dataSource.getConnection()) {
       connection.setAutoCommit(false);
       try (var sql = connection.createStatement()) {
-        sql.execute("DELETE FROM station WHERE name = 'Kernel Hub'");
+        sql.execute(
+            "DELETE FROM route_stop WHERE stop_id = (SELECT id FROM station WHERE name ="
+                + " 'Kernel Hub')");
         sql.execute("SET CONSTRAINTS ALL IMMEDIATE");
         try (var result =
             sql.executeQuery(
@@ -345,12 +347,14 @@ class TripApiIntegrationTest {
   }
 
   @Test
-  void deletingATerminalStopMakesTheNextCallTheNewEnd() throws Exception {
+  void takingATerminalStopOffARouteMakesTheNextCallTheNewEnd() throws Exception {
     // Every trip of line B starts or ends at Hopper Hall; its neighbour has a dwell on some trips.
     try (var connection = dataSource.getConnection()) {
       connection.setAutoCommit(false);
       try (var sql = connection.createStatement()) {
-        sql.execute("DELETE FROM station WHERE name IN ('Hopper Hall', 'Turing Terminal')");
+        sql.execute(
+            "DELETE FROM route_stop WHERE stop_id IN (SELECT id FROM station WHERE name IN"
+                + " ('Hopper Hall', 'Turing Terminal'))");
         sql.execute("SET CONSTRAINTS ALL IMMEDIATE");
         try (var result =
             sql.executeQuery(

@@ -32,11 +32,12 @@ class AbsoluteUriTest {
   @NullSource
   @ValueSource(
       strings = {
-        "https://example.com/image.png", "HTTP://localhost/image.png",
-            "ftp://example.com/image.png",
-        "urn:stop:123", "data:image/png;base64,AAAA", "https://[::1]/image.png"
+        "https://example.com/image.png",
+        "HTTP://localhost/image.png",
+        "ftp://example.com/image.png",
+        "https://[::1]/image.png"
       })
-  void acceptsAbsoluteUrisAndNull(String imageUrl) {
+  void acceptsAbsoluteUrlsAndNull(String imageUrl) {
     assertTrue(validator.validate(request(imageUrl)).isEmpty());
   }
 
@@ -52,7 +53,9 @@ class AbsoluteUriTest {
         "ftp:/image.png",
         "https://bad_host/image.png",
         "https://example.com/a b",
-        "https://example.com/%zz"
+        "https://example.com/%zz",
+        "urn:stop:123",
+        "data:image/png;base64,AAAA"
       })
   void rejectsInvalidUrisOnTheImageProperty(String imageUrl) {
     var violations = validator.validate(request(imageUrl));
@@ -61,6 +64,6 @@ class AbsoluteUriTest {
   }
 
   private StationRequest request(String imageUrl) {
-    return new StationRequest("Cejl", imageUrl, false, true, false);
+    return new StationRequest("Cejl", imageUrl, false, true, false, null, null, false, false);
   }
 }

@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -97,8 +99,7 @@ class OpenApiExportTest {
     for (var method : new String[] {"get", "put", "delete"}) {
       var operation = contract.at("/paths/~1stops~1{id}/" + method);
       assertEquals("Stop not found", operation.at("/responses/404/description").asString());
-      assertEquals(
-          "Invalid stop ID or input data", operation.at("/responses/400/description").asString());
+      assertEquals("Invalid stop ID", operation.at("/responses/400/description").asString());
       assertEquals(1, operation.at("/parameters/0/schema/minimum").asInt());
       for (var status : new String[] {"400", "404"}) {
         assertEquals(
@@ -114,11 +115,14 @@ class OpenApiExportTest {
       assertFalse(responses.has("400"));
       assertFalse(responses.has("404"));
     }
-    assertEquals(
-        "#/components/schemas/Error",
-        contract
-            .at("/paths/~1stops/post/responses/400/content/application~1json/schema/$ref")
-            .asString());
+    assertFalse(contract.at("/paths/~1stops/post/responses").has("400"));
+    for (var path : new String[] {"~1stops/post", "~1stops~1{id}/put"}) {
+      assertEquals(
+          "#/components/schemas/ValidationError",
+          contract
+              .at("/paths/" + path + "/responses/422/content/application~1json/schema/$ref")
+              .asString());
+    }
     for (var schema : new String[] {"Stop", "StopInput", "Error"}) {
       assertFalse(
           contract.at("/components/schemas/" + schema + "/additionalProperties").asBoolean(true));
@@ -134,7 +138,12 @@ class OpenApiExportTest {
             "image_url",
             "wheelchair_accessible",
             "has_shelter",
-            "has_ticket_machine"),
+            "has_ticket_machine",
+            "x",
+            "y",
+            "has_bench",
+            "has_display",
+            "is_transfer"),
         stopSchema
             .get("required")
             .valueStream()
@@ -213,10 +222,11 @@ class OpenApiExportTest {
     }
   }
 
-  /** The login paths must match the binding contract in docs/assignment/phase-5. */
-  @Test
+  /** Each phase-5 contract in docs/assignment/phase-5 is binding for the paths it lists. */
+  @ParameterizedTest
+  @ValueSource(strings = {"auth", "stops"})
   @SuppressWarnings("unchecked")
-  void matchesPhaseFiveContract() throws Exception {
+  void matchesPhaseFiveContract(String part) throws Exception {
     var docs =
         HttpClient.newHttpClient()
             .send(
@@ -227,20 +237,29 @@ class OpenApiExportTest {
     var generated = JsonMapper.builder().build().readTree(docs.body());
     Map<String, Object> binding;
     try (var input =
-        Files.newInputStream(Path.of("../docs/assignment/phase-5/phase-5-auth.openapi.yaml"))) {
+        Files.newInputStream(
+            Path.of("../docs/assignment/phase-5/phase-5-" + part + ".openapi.yaml"))) {
       binding = new org.yaml.snakeyaml.Yaml().load(input);
     }
     var paths = (Map<String, Map<String, Map<String, Object>>>) binding.get("paths");
     for (var path : paths.entrySet()) {
       for (var operation : path.getValue().entrySet()) {
+        if (operation.getKey().equals("parameters")) continue;
         var name = operation.getKey() + " " + path.getKey();
         var actual = generated.get("paths").get(path.getKey()).get(operation.getKey());
         assertEquals(
             operation.getValue().get("operationId"), actual.get("operationId").asString(), name);
-        assertEquals(
-            ((Map<String, Object>) operation.getValue().get("responses")).keySet(),
-            Set.copyOf(actual.get("responses").propertyNames()),
-            name);
+        var responses = (Map<String, Map<String, Object>>) operation.getValue().get("responses");
+        assertEquals(responses.keySet(), Set.copyOf(actual.get("responses").propertyNames()), name);
+        for (var response : responses.entrySet()) {
+          assertEquals(
+              bodySchema(binding, response.getValue()),
+              actual
+                  .at("/responses/" + response.getKey() + "/content/application~1json/schema/$ref")
+                  .asString("")
+                  .replaceFirst(".*/", ""),
+              name + " " + response.getKey());
+        }
         var secured = !((java.util.List<?>) operation.getValue().get("security")).isEmpty();
         assertEquals(secured, actual.has("security"), name);
       }
@@ -259,6 +278,21 @@ class OpenApiExportTest {
       assertEquals(
           expected.get("properties"), Set.copyOf(actual.get("properties").propertyNames()), name);
     }
+  }
+
+  /** Name of the schema a response body refers to; empty for no body or an array. */
+  @SuppressWarnings("unchecked")
+  private static String bodySchema(Map<String, Object> binding, Map<String, Object> response) {
+    var ref = (String) response.get("$ref");
+    if (ref != null) {
+      var components = (Map<String, Map<String, Map<String, Object>>>) binding.get("components");
+      return bodySchema(
+          binding, components.get("responses").get(ref.substring(ref.lastIndexOf('/') + 1)));
+    }
+    var content = (Map<String, Map<String, Map<String, Object>>>) response.get("content");
+    if (content == null) return "";
+    var schema = content.get("application/json").get("schema").get("$ref");
+    return schema == null ? "" : ((String) schema).replaceFirst(".*/", "");
   }
 
   /** Required and property names of a binding schema, with allOf parts and $refs merged. */

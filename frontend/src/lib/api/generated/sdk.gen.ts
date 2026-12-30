@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateLineData, CreateLineErrors, CreateLineResponses, CreateStopData, CreateStopErrors, CreateStopResponses, DeleteLineData, DeleteLineErrors, DeleteLineResponses, DeleteStopData, DeleteStopErrors, DeleteStopResponses, GetHealthData, GetHealthResponses, GetLineData, GetLineErrors, GetLineResponses, GetLinesData, GetLinesResponses, GetMeData, GetMeErrors, GetMeResponses, GetStopData, GetStopErrors, GetStopLinesData, GetStopLinesErrors, GetStopLinesResponses, GetStopResponses, GetStopsData, GetStopsResponses, GetTeamData, GetTeamResponses, GetTripData, GetTripErrors, GetTripResponses, ListLineTripsData, ListLineTripsErrors, ListLineTripsResponses, ListStopDeparturesData, ListStopDeparturesErrors, ListStopDeparturesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, SearchConnectionsData, SearchConnectionsErrors, SearchConnectionsResponses, UpdateLineData, UpdateLineErrors, UpdateLineResponses, UpdateStopData, UpdateStopErrors, UpdateStopResponses } from './types.gen';
-import { zCreateLineBody, zCreateLineResponse, zCreateStopBody, zCreateStopResponse, zDeleteLinePath, zDeleteLineResponse, zDeleteStopPath, zDeleteStopResponse, zGetHealthResponse, zGetLinePath, zGetLineResponse, zGetLinesResponse, zGetMeResponse, zGetStopLinesPath, zGetStopLinesResponse, zGetStopPath, zGetStopResponse, zGetStopsResponse, zGetTeamResponse, zGetTripPath, zGetTripResponse, zListLineTripsPath, zListLineTripsResponse, zListStopDeparturesPath, zListStopDeparturesResponse, zLoginBody, zLoginResponse2, zLogoutResponse, zSearchConnectionsQuery, zSearchConnectionsResponse, zUpdateLineBody, zUpdateLinePath, zUpdateLineResponse, zUpdateStopBody, zUpdateStopPath, zUpdateStopResponse } from './zod.gen';
+import type { CreateLineData, CreateLineErrors, CreateLineResponses, CreateRouteData, CreateRouteErrors, CreateRouteResponses, CreateStopData, CreateStopErrors, CreateStopResponses, CreateTripData, CreateTripErrors, CreateTripResponses, DeleteLineData, DeleteLineErrors, DeleteLineResponses, DeleteRouteData, DeleteRouteErrors, DeleteRouteResponses, DeleteStopData, DeleteStopErrors, DeleteStopResponses, DeleteTripData, DeleteTripErrors, DeleteTripResponses, GetHealthData, GetHealthResponses, GetLineData, GetLineErrors, GetLineResponses, GetLinesData, GetLinesResponses, GetMeData, GetMeErrors, GetMeResponses, GetRouteData, GetRouteErrors, GetRouteResponses, GetStopData, GetStopErrors, GetStopLinesData, GetStopLinesErrors, GetStopLinesResponses, GetStopResponses, GetStopsData, GetStopsResponses, GetTeamData, GetTeamResponses, GetTripData, GetTripErrors, GetTripResponses, ListLineTripsData, ListLineTripsErrors, ListLineTripsResponses, ListStopDeparturesData, ListStopDeparturesErrors, ListStopDeparturesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, SearchConnectionsData, SearchConnectionsErrors, SearchConnectionsResponses, UpdateLineData, UpdateLineErrors, UpdateLineResponses, UpdateRouteData, UpdateRouteErrors, UpdateRouteResponses, UpdateStopData, UpdateStopErrors, UpdateStopResponses, UpdateTripData, UpdateTripErrors, UpdateTripResponses } from './types.gen';
+import { zCreateLineBody, zCreateLineResponse, zCreateRouteBody, zCreateRouteResponse, zCreateStopBody, zCreateStopResponse, zCreateTripBody, zCreateTripResponse, zDeleteLinePath, zDeleteLineResponse, zDeleteRoutePath, zDeleteRouteResponse, zDeleteStopPath, zDeleteStopResponse, zDeleteTripPath, zDeleteTripResponse, zGetHealthResponse, zGetLinePath, zGetLineResponse, zGetLinesResponse, zGetMeResponse, zGetRoutePath, zGetRouteResponse, zGetStopLinesPath, zGetStopLinesResponse, zGetStopPath, zGetStopResponse, zGetStopsResponse, zGetTeamResponse, zGetTripPath, zGetTripResponse, zListLineTripsPath, zListLineTripsResponse, zListStopDeparturesPath, zListStopDeparturesResponse, zLoginBody, zLoginResponse2, zLogoutResponse, zSearchConnectionsQuery, zSearchConnectionsResponse, zUpdateLineBody, zUpdateLinePath, zUpdateLineResponse, zUpdateRouteBody, zUpdateRoutePath, zUpdateRouteResponse, zUpdateStopBody, zUpdateStopPath, zUpdateStopResponse, zUpdateTripBody, zUpdateTripPath, zUpdateTripResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -203,6 +203,75 @@ export const listLineTrips = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
+ * Create a new route
+ */
+export const createRoute = <ThrowOnError extends boolean = false>(options: Options<CreateRouteData, ThrowOnError>): RequestResult<CreateRouteResponses, CreateRouteErrors, ThrowOnError> => (options.client ?? client).post<CreateRouteResponses, CreateRouteErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zCreateRouteBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zCreateRouteResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/routes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a route
+ */
+export const deleteRoute = <ThrowOnError extends boolean = false>(options: Options<DeleteRouteData, ThrowOnError>): RequestResult<DeleteRouteResponses, DeleteRouteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRouteResponses, DeleteRouteErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteRoutePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteRouteResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/routes/{id}',
+    ...options
+});
+
+/**
+ * Get route detail
+ */
+export const getRoute = <ThrowOnError extends boolean = false>(options: Options<GetRouteData, ThrowOnError>): RequestResult<GetRouteResponses, GetRouteErrors, ThrowOnError> => (options.client ?? client).get<GetRouteResponses, GetRouteErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetRoutePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetRouteResponse.parseAsync(data),
+    url: '/routes/{id}',
+    ...options
+});
+
+/**
+ * Update a route
+ *
+ * Replaces a route. A route with trips keeps its line, direction and stops.
+ */
+export const updateRoute = <ThrowOnError extends boolean = false>(options: Options<UpdateRouteData, ThrowOnError>): RequestResult<UpdateRouteResponses, UpdateRouteErrors, ThrowOnError> => (options.client ?? client).put<UpdateRouteResponses, UpdateRouteErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zUpdateRouteBody,
+        path: zUpdateRoutePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUpdateRouteResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/routes/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List all stops
  */
 export const getStops = <ThrowOnError extends boolean = false>(options?: Options<GetStopsData, ThrowOnError>): RequestResult<GetStopsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetStopsResponses, unknown, ThrowOnError>({
@@ -267,7 +336,7 @@ export const getStop = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Update a stop
  *
- * Replaces the editable data of an existing stop. The complete StopInput object must be provided.
+ * Replaces the editable data of an existing stop. The complete StopInput object must be provided. The stop keeps its ID and stays on all routes and in all timetables it belongs to.
  */
 export const updateStop = <ThrowOnError extends boolean = false>(options: Options<UpdateStopData, ThrowOnError>): RequestResult<UpdateStopResponses, UpdateStopErrors, ThrowOnError> => (options.client ?? client).put<UpdateStopResponses, UpdateStopErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({
@@ -332,6 +401,40 @@ export const getTeam = <ThrowOnError extends boolean = false>(options?: Options<
 });
 
 /**
+ * Create a new trip
+ */
+export const createTrip = <ThrowOnError extends boolean = false>(options: Options<CreateTripData, ThrowOnError>): RequestResult<CreateTripResponses, CreateTripErrors, ThrowOnError> => (options.client ?? client).post<CreateTripResponses, CreateTripErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zCreateTripBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zCreateTripResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/trips',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a trip
+ */
+export const deleteTrip = <ThrowOnError extends boolean = false>(options: Options<DeleteTripData, ThrowOnError>): RequestResult<DeleteTripResponses, DeleteTripErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTripResponses, DeleteTripErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteTripPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteTripResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/trips/{tripId}',
+    ...options
+});
+
+/**
  * Get trip detail and timetable
  *
  * Returns the line, direction and ordered timetable of one trip. `stops` follow the route's stop order; day offsets count from the day the trip starts, so a stop reached after midnight has offset 1.
@@ -345,4 +448,25 @@ export const getTrip = <ThrowOnError extends boolean = false>(options: Options<G
     responseValidator: async (data) => await zGetTripResponse.parseAsync(data),
     url: '/trips/{tripId}',
     ...options
+});
+
+/**
+ * Update a trip
+ *
+ * Replaces the route and all times of a trip.
+ */
+export const updateTrip = <ThrowOnError extends boolean = false>(options: Options<UpdateTripData, ThrowOnError>): RequestResult<UpdateTripResponses, UpdateTripErrors, ThrowOnError> => (options.client ?? client).put<UpdateTripResponses, UpdateTripErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zUpdateTripBody,
+        path: zUpdateTripPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUpdateTripResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/trips/{tripId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
