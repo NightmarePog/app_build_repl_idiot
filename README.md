@@ -74,10 +74,9 @@ Data PostgreSQL zůstávají ve svazku `postgres_data` i po odstranění kontejn
 **Přepínač `-v` u `docker compose down` smaže i databázová data.** Změna hesla
 v `.env` sama nezmění heslo v již vytvořené databázi.
 
-Čtení přes API (`GET`) je veřejné. Operace `POST`, `PUT` a `DELETE` vyžadují hlavičku
-`Authorization: Bearer <token>`; bez ní vrací API `401 Unauthorized`. Token vydá
-`POST /api/v1/auth/login` a platí 8 hodin (proměnná `SESSION_TTL`). Původní
-sdílený administrátorský klíč už neplatí.
+Čtení přes API (`GET`) je veřejné, jen `/auth/me` ne. Operace `POST`, `PUT` a `DELETE`
+vyžadují hlavičku `Authorization: Bearer <token>`; bez ní vrací API `401 Unauthorized`.
+Token vydá `POST /api/v1/auth/login` a platí 8 hodin (proměnná `SESSION_TTL`).
 
 Administrace je na [/admin](http://localhost:8080/admin). Účet `admin` s heslem ze zadání vytvoří
 migrace `V24__seed_admin` při prvním startu; v databázi je uložený jen bcrypt hash.
@@ -122,7 +121,7 @@ a používá tajnou proměnnou `POSTGRES_PASSWORD`.
 - Přestupní zastávka se počítá z tras při čtení, neukládá se.
 - Linku s trasami nejde smazat (`409`), nejdřív se musí smazat trasy. Trasu, po které jezdí spoje,
   nejde smazat ani jí změnit zastávky nebo jejich pořadí (`409`), nejdřív se musí smazat spoje; linku
-  a směr změnit jde a spoje se přesunou s ní. Totéž hlídá databáze (V10, V27).
+  a směr změnit jde a spoje se přesunou s ní. Totéž hlídá databáze (V10, V27, V28).
 - Linka má v každém směru nejvýš jednu trasu a číslo linky je jedinečné bez ohledu na velikost
   písmen.
 - Pravidla jízdního řádu kontroluje `Timetable` před uložením, aby odpověď uměla říct, které pole
@@ -149,4 +148,4 @@ OpenAPI kontrakt a dokumentační nástroje jsou v [backend/openapi/](backend/op
 Kontrakt se generuje z backendu; příkazy `pnpm api:generate` a `pnpm api:check`
 ve frontendu aktualizují nebo ověří kontrakt i generovaného klienta.
 
-Aplikace sse vyvíjí v rámci soutěže Tour de App
+Aplikace se vyvíjí v rámci soutěže Tour de App. Kód je pod [licencí MIT](LICENSE).
