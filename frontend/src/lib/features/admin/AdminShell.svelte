@@ -3,10 +3,10 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { LayoutGrid, LogOut } from '@lucide/svelte';
+  import { LayoutGrid } from '@lucide/svelte';
   import type { User } from '$lib/api/generated';
   import { PAGE_KINDS } from '$lib/page-kinds';
-  import { Button } from '$lib/ui/button';
+  import LogoutButton from './LogoutButton.svelte';
   import { currentSession, signOut, syncSession } from './session.svelte';
   import { withQuery } from '$lib/links';
 
@@ -75,9 +75,7 @@
     </nav>
     <div class="account">
       <p><span class="caption">Přihlášený účet</span><strong>{user.username}</strong></p>
-      <Button variant="outline" onclick={leave}>
-        <LogOut data-icon="inline-start" aria-hidden="true" />Odhlásit se
-      </Button>
+      <LogoutButton onleave={leave} />
     </div>
   </aside>
   <div class="content">{@render children()}</div>

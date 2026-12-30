@@ -3,12 +3,13 @@
   import { Button } from '$lib/ui/button';
 
   /**
-   * A question that has to be answered before something is deleted. When `confirm` is left out
-   * there is nothing to confirm, only to read (the server refused).
+   * A question that has to be answered before something is lost. When `confirm` is left out there
+   * is nothing to confirm, only to read (the server refused).
    */
   let {
     title,
     confirm,
+    danger = true,
     busy = false,
     dismiss = 'Zrušit',
     onconfirm,
@@ -17,6 +18,8 @@
   }: {
     title: string;
     confirm?: string;
+    /** Red, for what cannot be taken back. */
+    danger?: boolean;
     busy?: boolean;
     dismiss?: string;
     onconfirm?: () => void;
@@ -31,6 +34,7 @@
 
 <dialog
   bind:this={dialog}
+  class:danger
   aria-labelledby="confirm-title"
   aria-describedby="confirm-text"
   {onclose}
@@ -42,7 +46,11 @@
     <div class="text" id="confirm-text" aria-live="polite">{@render children()}</div>
     <div class="actions">
       {#if confirm}
-        <Button variant="destructive" onclick={onconfirm} aria-disabled={busy}>
+        <Button
+          variant={danger ? 'destructive' : 'default'}
+          onclick={onconfirm}
+          aria-disabled={busy}
+        >
           {busy ? 'Mažu…' : confirm}
         </Button>
       {/if}
@@ -60,11 +68,14 @@
     margin: auto;
     padding: 0;
     border: 1px solid var(--border);
-    border-top: 6px solid var(--destructive);
+    border-top: 6px solid var(--primary);
     border-radius: var(--radius);
     background: var(--card);
     color: var(--foreground);
     box-shadow: var(--shadow-pop);
+  }
+  .danger {
+    border-top-color: var(--destructive);
   }
   dialog::backdrop {
     background: oklch(0 0 0 / 0.5);

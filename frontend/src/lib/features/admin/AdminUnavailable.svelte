@@ -1,10 +1,10 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { LogOut } from '@lucide/svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
   import { PAGE_KINDS } from '$lib/page-kinds';
   import { Button } from '$lib/ui/button';
+  import LogoutButton from './LogoutButton.svelte';
   import { currentSession, signOut } from './session.svelte';
 
   /** `outage`: the server cannot confirm the login. Otherwise the page itself failed. */
@@ -39,9 +39,7 @@
   <div class="actions">
     <Button onclick={onretry}>Načíst znovu</Button>
     {#if currentSession()}
-      <Button variant="outline" onclick={leave}>
-        <LogOut data-icon="inline-start" aria-hidden="true" />Odhlásit se
-      </Button>
+      <LogoutButton onleave={leave} />
     {/if}
   </div>
 </div>

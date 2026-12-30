@@ -3,6 +3,7 @@ import {
   PASSWORD,
   form,
   logIn,
+  logOut,
   logoutButton,
   mockAuth,
   nav,
@@ -113,7 +114,7 @@ test('the login survives a refresh and every section offers logout', async ({ pa
   await page.reload();
   await expect(page.getByRole('table', { name: 'Spoje' })).toBeVisible();
 
-  await logoutButton(page).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/admin\/login$/);
   await expect.poll(() => auth.tokens.size).toBe(0);
   await page.goto('/admin');
@@ -139,11 +140,15 @@ test('passenger pages lead to the administration', async ({ page }) => {
   await link.click();
   await expect(nav(page)).toBeVisible();
   await page.goto('/contact');
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /^Hledat/ })
-    .click();
   const search = page.getByRole('dialog', { name: 'Hledat v aplikaci' });
+  // A click that comes before the page's script has started is lost, so try until it opens.
+  await expect(async () => {
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /^Hledat/ })
+      .click({ timeout: 1_000 });
+    await expect(search).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await search.getByRole('combobox').fill('přihlášení');
   await search.getByRole('option', { name: /Administrace/ }).click();
   await expect(nav(page)).toBeVisible();
@@ -162,6 +167,30 @@ test('the overview says when nothing needs attention and maps the network', asyn
   // The map is the passengers' one; here a stop leads to its form.
   await page.getByRole('button', { name: 'Vybrat zastávku Kernel Hub' }).click();
   await expect(page).toHaveURL(/\/admin\/stops\/8$/);
+});
+
+test('logging out asks first and a no keeps the unfinished form', async ({ page }) => {
+  const auth = await mockAuth(page);
+  await logIn(page);
+  await page.goto('/admin/stops/new');
+  const name = page.getByLabel('Název');
+  await name.fill('Rozepsaná');
+  const question = page.getByRole('dialog', { name: 'Opravdu se chcete odhlásit?' });
+
+  await logoutButton(page).click();
+  // The safe answer is the one under Enter.
+  await expect(question.getByRole('button', { name: 'Zrušit' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(question).toHaveCount(0);
+  await logoutButton(page).click();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(name).toHaveValue('Rozepsaná');
+  expect(auth.tokens.size).toBe(1);
+
+  await logOut(page);
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect.poll(() => auth.tokens.size).toBe(0);
 });
 
 test('every administration address needs a login', async ({ page }) => {
@@ -211,7 +240,7 @@ test('logout works while the server is down', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Administrace: Server neodpovídá'
   );
-  await logoutButton(page).click();
+  await logOut(page);
   await expect(form(page)).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('admin-session'))).toBeNull();
 });
@@ -284,7 +313,7 @@ test('logout during an outage ends the login that is stored now', async ({ page 
       JSON.stringify({ token: 'newer', expiresAt: Date.now() + 3_600_000 })
     )
   );
-  await logoutButton(page).click();
+  await logOut(page);
   await expect(form(page)).toBeVisible();
   await expect.poll(() => auth.tokens.has('newer')).toBe(false);
 });

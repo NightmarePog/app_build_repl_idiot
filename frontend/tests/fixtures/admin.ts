@@ -34,6 +34,15 @@ export const password = (page: Page) => form(page).getByRole('textbox', { name: 
 export const nav = (page: Page) => page.getByRole('navigation', { name: 'Administrace' });
 export const logoutButton = (page: Page) => page.getByRole('button', { name: 'Odhlásit se' });
 
+/** Logs out the way people do: the button, then yes. */
+export async function logOut(page: Page) {
+  await logoutButton(page).click();
+  await page
+    .getByRole('dialog', { name: 'Opravdu se chcete odhlásit?' })
+    .getByRole('button', { name: 'Odhlásit se' })
+    .click();
+}
+
 export async function logIn(page: Page) {
   await page.goto('/admin/login');
   await username(page).fill('admin');
