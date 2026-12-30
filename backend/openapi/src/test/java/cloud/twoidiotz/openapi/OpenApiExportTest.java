@@ -83,7 +83,7 @@ class OpenApiExportTest {
       var operation = contract.at("/paths/" + path);
       assertTrue(operation.at("/security/0").has("bearerAuth"), path);
       assertEquals(
-          "Missing or invalid admin API key",
+          "Missing, invalid or expired access token",
           operation.at("/responses/401/description").asString());
       assertEquals(
           "#/components/schemas/Error",

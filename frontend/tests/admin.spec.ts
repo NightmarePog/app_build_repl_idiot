@@ -161,6 +161,7 @@ test('every administration address needs a login', async ({ page }) => {
 test('a login the server no longer accepts returns to the form', async ({ page }) => {
   const auth = await mockAuth(page);
   await logIn(page);
+  await expect(nav(page)).toBeVisible();
   auth.tokens.clear();
   await page.reload();
   await expect(page).toHaveURL(/\/admin\/login\?vyprselo=1$/);
@@ -319,4 +320,46 @@ test('tables fit the smallest phones without being cut off', async ({ page }) =>
       label
     ).toBeLessThanOrEqual(0);
   }
+});
+
+/** Counts requests for the records the administration shows. */
+function countData(page: Page) {
+  const seen: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/api\/v1\/(stops|lines|routes|trips)(\/|$)/.test(pathname)) seen.push(pathname);
+  });
+  return seen;
+}
+
+test('a slow login check shows only a status and requests no records', async ({ page }) => {
+  const auth = await mockAuth(page);
+  await logIn(page);
+  await expect(nav(page)).toBeVisible();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/v1/auth/me', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const data = countData(page);
+  await page.goto('/admin/stops');
+  await expect(page.getByRole('status')).toHaveText('Ověřuji přihlášení');
+  await expect(nav(page)).toHaveCount(0);
+  await expect(page.getByRole('table')).toHaveCount(0);
+  expect(data).toEqual([]);
+  answer();
+  await expect(page.getByRole('table', { name: 'Zastávky' })).toBeVisible();
+  expect(auth.tokens.size).toBe(1);
+});
+
+test('a visitor who opens a section directly gets the login and no records', async ({ page }) => {
+  await mockAuth(page);
+  const data = countData(page);
+  for (const path of ['/admin', '/admin/stops', '/admin/lines', '/admin/trips']) {
+    await page.goto(path);
+    await expect(form(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/login$/);
+  }
+  expect(data).toEqual([]);
 });

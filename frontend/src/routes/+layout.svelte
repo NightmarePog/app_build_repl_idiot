@@ -8,8 +8,8 @@
     type PaletteItem
   } from '$lib/components/CommandPalette.svelte';
   import LineBadge from '$lib/features/network/LineBadge.svelte';
-  import { onMount } from 'svelte';
   import { onNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import {
     describeStop,
     LINES,
@@ -22,14 +22,17 @@
   import { listLineTrips, type TripSummary } from '$lib/api/generated';
   import { plannerHref } from '$lib/features/planner/planner';
   import { rememberStop } from '$lib/features/stops/selected-stop';
-  import { isMapView } from '$lib/links';
+  import { isAdminView, isMapView } from '$lib/links';
   import { mapSearch } from '$lib/map-search.svelte';
   let { children } = $props();
 
   let paletteOpen = $state(false);
 
-  // The line network feeds the menus, footer, map and stop pages on every route.
-  onMount(() => void loadNetwork());
+  // The line network feeds the menus, footer, map and stop pages. The administration loads its own
+  // data, and only after the login is confirmed.
+  $effect(() => {
+    if (!isAdminView(page.url.pathname)) void loadNetwork();
+  });
 
   // Same-document view transitions: the line plate morphs from the line sheet into the trip
   // ticket. Skipped where unsupported and for reduced motion.

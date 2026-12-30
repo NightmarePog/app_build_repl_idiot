@@ -1,7 +1,7 @@
 package cloud.twoidiotz.app.v1.domain.auth;
 
 import cloud.twoidiotz.app.shared.api.ApiGet;
-import cloud.twoidiotz.app.shared.auth.AdminApiKeyPolicy;
+import cloud.twoidiotz.app.shared.auth.AdminLoginPolicy;
 import cloud.twoidiotz.app.shared.error.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,7 +28,7 @@ public class AuthController {
   private final AuthService auth;
 
   // No `consumes`: a body that is not JSON is malformed input (400), as the contract describes.
-  @PostMapping(path = AdminApiKeyPolicy.LOGIN_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  @PostMapping(path = AdminLoginPolicy.LOGIN_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
   @Operation(operationId = "login", summary = "Log in as administrator")
   @ApiResponse(responseCode = "200", description = "Login successful")
   @ApiResponse(

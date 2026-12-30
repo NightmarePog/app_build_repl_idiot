@@ -90,9 +90,7 @@ export async function signIn(
  * Asks the server who is logged in. 'expired' also clears the stored login; a server that cannot
  * answer keeps it, so an outage does not log anyone out.
  */
-export async function verifySession(
-  fetcher: typeof globalThis.fetch
-): Promise<User | 'none' | 'expired' | 'unavailable'> {
+export async function verifySession(): Promise<User | 'none' | 'expired' | 'unavailable'> {
   const checked = refreshSession();
   if (!checked) return 'none';
   if (isExpired(checked)) {
@@ -101,7 +99,6 @@ export async function verifySession(
   }
   const { data, response } = await getMe({
     auth: checked.token,
-    fetch: fetcher,
     signal: AbortSignal.timeout(10_000)
   }).catch(() => ({ data: undefined, response: undefined }));
   if (data) return data;

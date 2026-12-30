@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,13 +20,11 @@ import tools.jackson.databind.json.JsonMapper;
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthApiIntegrationTest {
-  private static final String PASSWORD = "Th1nk_D1ff3r3nt_Ac4d3my";
+  private static final String PASSWORD = AdminLogin.PASSWORD;
+  private static final String OLD_API_KEY = "Kyqc49jIM+5+D0Sed8ZQ671gxkd7W/bBTWjDtZ0Zrgk=";
 
   @LocalServerPort int port;
   @Autowired JdbcTemplate sql;
-
-  @Value("${app.admin-api-key}")
-  String adminKey;
 
   private final HttpClient client = HttpClient.newHttpClient();
   private final JsonMapper mapper = JsonMapper.builder().build();
@@ -126,8 +123,7 @@ class AuthApiIntegrationTest {
             token,
             "Basic " + token,
             bearer(session) + "x",
-            // The API key is not a login, so it belongs to no user.
-            "Bearer " + adminKey)) {
+            "Bearer " + OLD_API_KEY)) {
       assertUnauthorized(request("GET", "/auth/me", null, header));
       assertUnauthorized(request("POST", "/auth/logout", null, header));
     }

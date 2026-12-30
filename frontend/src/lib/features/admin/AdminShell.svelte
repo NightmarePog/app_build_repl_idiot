@@ -54,8 +54,6 @@
 
 <svelte:window onstorage={syncSession} />
 
-<svelte:head><meta name="robots" content="noindex" /></svelte:head>
-
 <div class="admin">
   <aside>
     <nav aria-label="Administrace">

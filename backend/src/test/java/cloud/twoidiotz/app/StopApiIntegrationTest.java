@@ -9,9 +9,9 @@ import java.net.URI;
 import java.net.http.*;
 import java.util.HashSet;
 import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
@@ -23,8 +23,12 @@ class StopApiIntegrationTest {
   @LocalServerPort int port;
   @Autowired StationRepository stations;
 
-  @Value("${app.admin-api-key}")
-  String adminKey;
+  private String token;
+
+  @BeforeEach
+  void logIn() throws Exception {
+    token = AdminLogin.token(port);
+  }
 
   private final JsonMapper mapper = JsonMapper.builder().build();
   private static final String INPUT =
@@ -258,7 +262,7 @@ class StopApiIntegrationTest {
   private HttpResponse<String> request(String method, String path, String body) throws Exception {
     var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path));
     if (body != null) builder.header("Content-Type", "application/json");
-    if (!method.equals("GET")) builder.header("Authorization", "Bearer " + adminKey);
+    if (!method.equals("GET")) builder.header("Authorization", "Bearer " + token);
     return HttpClient.newHttpClient()
         .send(
             builder

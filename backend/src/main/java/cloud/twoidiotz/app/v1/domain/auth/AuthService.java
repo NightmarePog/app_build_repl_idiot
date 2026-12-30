@@ -23,7 +23,7 @@ public class AuthService {
   private final UserRepository users;
   private final UserSessionRepository sessions;
   private final Duration ttl;
-  private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(12);
+  private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
   private final SecureRandom random = new SecureRandom();
 
   /** Compared for unknown usernames, so they take as long to reject as a wrong password. */

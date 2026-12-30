@@ -1,14 +1,30 @@
-import { expect, test } from '@playwright/test';
-import { adminApiKey } from '../dev/api';
+import { expect, test as base, type APIRequestContext } from '@playwright/test';
 import { zLoginResponse, zStop, zTeamResponse } from '../src/lib/api/generated/zod.gen';
 
-// Mutations below need the admin key; reads ignore the header exactly like the backend.
-test.use({ extraHTTPHeaders: { Authorization: `Bearer ${adminApiKey}` } });
+/** Mutations need a login token; reads ignore the header exactly like the backend. */
+async function logIn(request: APIRequestContext) {
+  const response = await request.post('/api/v1/auth/login', {
+    data: { username: 'admin', password: 'Th1nk_D1ff3r3nt_Ac4d3my' }
+  });
+  const { token } = zLoginResponse.parse(await response.json());
+  return { Authorization: `Bearer ${token}` };
+}
 
-test('dev API rejects mutations without the admin key and keeps reads public', async ({
-  playwright
-}) => {
-  // A new context inherits the project's `use` options, so drop the key explicitly.
+/** `request` is logged in, for the tests that change data. */
+const test = base.extend({
+  request: async ({ playwright, baseURL }, use) => {
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const request = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: await logIn(anonymous)
+    });
+    await use(request);
+    await request.dispose();
+    await anonymous.dispose();
+  }
+});
+
+test('dev API rejects mutations without a login and keeps reads public', async ({ playwright }) => {
   const anonymous = await playwright.request.newContext({
     baseURL: test.info().project.use.baseURL,
     extraHTTPHeaders: {}
@@ -25,8 +41,8 @@ test('dev API rejects mutations without the admin key and keeps reads public', a
     for (const headers of [
       {} as Record<string, string>,
       { Authorization: 'Bearer wrong' },
-      { Authorization: `Basic ${adminApiKey}` },
-      { Authorization: adminApiKey }
+      { Authorization: 'Bearer Kyqc49jIM+5+D0Sed8ZQ671gxkd7W/bBTWjDtZ0Zrgk=' },
+      { Authorization: (await logIn(anonymous)).Authorization.replace('Bearer', 'Basic') }
     ]) {
       for (const response of [
         await anonymous.post('/api/v1/stops', { data: input, headers }),

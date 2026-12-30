@@ -11,9 +11,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.hibernate.SessionFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
@@ -27,8 +27,12 @@ class LineApiIntegrationTest {
   @Autowired LineRepository lines;
   @Autowired EntityManagerFactory entityManagerFactory;
 
-  @Value("${app.admin-api-key}")
-  String adminKey;
+  private String token;
+
+  @BeforeEach
+  void logIn() throws Exception {
+    token = AdminLogin.token(port);
+  }
 
   private final JsonMapper mapper = JsonMapper.builder().build();
   private static final String INPUT =
@@ -231,7 +235,7 @@ class LineApiIntegrationTest {
       throws Exception {
     var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path));
     if (body != null) builder.header("Content-Type", "application/json");
-    if (admin) builder.header("Authorization", "Bearer " + adminKey);
+    if (admin) builder.header("Authorization", "Bearer " + token);
     return HttpClient.newHttpClient()
         .send(
             builder

@@ -76,9 +76,8 @@ v `.env` sama nezmění heslo v již vytvořené databázi.
 
 Čtení přes API (`GET`) je veřejné. Operace `POST`, `PUT` a `DELETE` vyžadují hlavičku
 `Authorization: Bearer <token>`; bez ní vrací API `401 Unauthorized`. Token vydá
-`POST /api/v1/auth/login` a platí 8 hodin (proměnná `SESSION_TTL`). Zatím funguje i původní
-administrátorský klíč ze zadání, který je v `backend/src/main/resources/application.yaml`
-a lze jej přepsat proměnnou prostředí `ADMIN_API_KEY`.
+`POST /api/v1/auth/login` a platí 8 hodin (proměnná `SESSION_TTL`). Původní
+sdílený administrátorský klíč už neplatí.
 
 Administrace je na [/admin](http://localhost:8080/admin). Účet `admin` s heslem ze zadání vytvoří
 migrace `V24__seed_admin` při prvním startu; v databázi je uložený jen bcrypt hash.

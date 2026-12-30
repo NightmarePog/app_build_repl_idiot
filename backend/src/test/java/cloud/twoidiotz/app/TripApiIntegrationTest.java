@@ -424,6 +424,7 @@ class TripApiIntegrationTest {
           client.send(
               HttpRequest.newBuilder(
                       URI.create("http://localhost:" + port + "/api/v1/trips/301007"))
+                  .header("Authorization", "Bearer " + AdminLogin.token(port))
                   .POST(HttpRequest.BodyPublishers.noBody())
                   .build(),
               HttpResponse.BodyHandlers.ofString());

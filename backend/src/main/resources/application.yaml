@@ -25,8 +25,6 @@ spring:
 app:
   # How long an administrator stays logged in after POST /auth/login.
   session-ttl: ${SESSION_TTL:8h}
-  # Accepted as a Bearer token for POST, PUT and DELETE next to a login token; GET stays public.
-  admin-api-key: ${ADMIN_API_KEY:Kyqc49jIM+5+D0Sed8ZQ671gxkd7W/bBTWjDtZ0Zrgk=}
 
 server:
   error:

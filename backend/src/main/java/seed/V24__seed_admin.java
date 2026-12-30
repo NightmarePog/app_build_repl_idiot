@@ -28,7 +28,7 @@ public class V24__seed_admin extends BaseJavaMigration {
             .getConnection()
             .prepareStatement("INSERT INTO users (username, password_hash) VALUES (?, ?)")) {
       insert.setString(1, USERNAME);
-      insert.setString(2, new BCryptPasswordEncoder(12).encode(PASSWORD));
+      insert.setString(2, new BCryptPasswordEncoder().encode(PASSWORD));
       insert.executeUpdate();
     }
   }

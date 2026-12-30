@@ -717,7 +717,7 @@ export type CreateLineErrors = {
      */
     400: Error;
     /**
-     * Missing or invalid admin API key
+     * Missing, invalid or expired access token
      */
     401: Error;
 };
@@ -751,7 +751,7 @@ export type DeleteLineErrors = {
      */
     400: Error;
     /**
-     * Missing or invalid admin API key
+     * Missing, invalid or expired access token
      */
     401: Error;
     /**
@@ -823,7 +823,7 @@ export type UpdateLineErrors = {
      */
     400: Error;
     /**
-     * Missing or invalid admin API key
+     * Missing, invalid or expired access token
      */
     401: Error;
     /**
@@ -903,7 +903,7 @@ export type CreateStopErrors = {
      */
     400: Error;
     /**
-     * Missing or invalid admin API key
+     * Missing, invalid or expired access token
      */
     401: Error;
 };
@@ -937,7 +937,7 @@ export type DeleteStopErrors = {
      */
     400: Error;
     /**
-     * Missing or invalid admin API key
+     * Missing, invalid or expired access token
      */
     401: Error;
     /**
@@ -1009,7 +1009,7 @@ export type UpdateStopErrors = {
      */
     400: Error;
     /**
-     * Missing or invalid admin API key
+     * Missing, invalid or expired access token
      */
     401: Error;
     /**

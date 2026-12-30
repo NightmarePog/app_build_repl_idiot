@@ -34,16 +34,14 @@ function bearer(request: IncomingMessage) {
   return scheme?.toLowerCase() === 'bearer' && rest.length === 0 ? token : undefined;
 }
 
-/** Mirrors the backend: mutations need this key or a login token, reads stay public. */
-export const adminApiKey = 'Kyqc49jIM+5+D0Sed8ZQ671gxkd7W/bBTWjDtZ0Zrgk=';
-
+/** Mirrors the backend: mutations need a login token, reads stay public. */
 function authorized(request: IncomingMessage, path: string) {
   if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') {
     return true;
   }
   if (path === '/api/v1/auth/login') return true;
   const token = bearer(request);
-  return token !== undefined && (token === adminApiKey || tokens.has(token));
+  return token !== undefined && tokens.has(token);
 }
 
 /** A development-only API: no Spring process, database, or external image service. */
