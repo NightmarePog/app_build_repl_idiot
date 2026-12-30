@@ -10,6 +10,7 @@
   import { createResource, unwrap } from '$lib/api/resource.svelte';
   import { LINES, loadNetwork } from '$lib/features/network/lines.svelte';
   import { motionMs } from '$lib/motion';
+  import { fold } from '$lib/features/planner/planner-core';
   import { arrivalsAt, byTrip, overtakes, type Arrival } from './board';
   import { clock as appClock } from './clock.svelte';
   import LinePlate from './LinePlate.svelte';
@@ -43,12 +44,6 @@
   /** "Kam jedete": only trips that later reach this stop, with the arrival time there. */
   let target = $state<number | null>(null);
   let destQuery = $state('');
-  const fold = (text: string) =>
-    text
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim()
-      .toLowerCase();
 
   $effect(() => {
     void loadNetwork();

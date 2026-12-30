@@ -1,10 +1,7 @@
 import type { Stop } from '$lib/api/generated';
 import { LINES, LINE_IDS, type LineId } from '$lib/features/network/lines.svelte';
+import { fold } from '$lib/features/planner/planner-core';
 import { AMENITIES, type AmenityValue } from './amenities';
-
-export function normalize(value: string) {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('cs').trim();
-}
 
 /** Resolves `?line=` against the loaded network; null until the lines arrive or when unknown. */
 export function parseLine(value: string | null): LineId | null {
@@ -24,10 +21,10 @@ export function filterStops(
   filters: readonly AmenityValue[],
   line: LineId | null = null
 ) {
-  const needle = normalize(query);
+  const needle = fold(query);
   return stops.filter(
     (stop) =>
-      normalize(stop.name).includes(needle) &&
+      fold(stop.name).includes(needle) &&
       (!line || (LINES[line]?.serves.includes(stop.name) ?? false)) &&
       AMENITIES.every(({ value, field }) => !filters.includes(value) || stop[field])
   );

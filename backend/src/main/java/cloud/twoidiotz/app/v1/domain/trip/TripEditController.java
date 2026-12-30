@@ -38,7 +38,7 @@ public class TripEditController {
     return trips.get(tripId);
   }
 
-  // Published with any media type before; both stay, so that generated clients keep working.
+  // */* stays next to JSON: the contract check treats a removed media type as a breaking change.
   @ApiResponse(
       responseCode = "404",
       description = "Trip not found",

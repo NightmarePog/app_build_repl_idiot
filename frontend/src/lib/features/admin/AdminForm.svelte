@@ -15,8 +15,8 @@
     list,
     submit,
     sending,
-    failure = null,
-    unplaced = [],
+    failure,
+    unplaced,
     conflict,
     onsubmit,
     ondelete,
@@ -30,9 +30,9 @@
     submit?: string;
     sending: boolean;
     /** Why the last attempt to save failed. */
-    failure?: Failure | null;
+    failure: Failure | null;
     /** Problems the server named that belong to no field of this form. */
-    unplaced?: Problem[];
+    unplaced: Problem[];
     /** What to do when records that depend on this one refuse the change. */
     conflict?: string;
     onsubmit: () => void;

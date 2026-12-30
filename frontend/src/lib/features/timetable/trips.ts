@@ -2,14 +2,14 @@ import { getTrip, type TripDetail } from '$lib/api/generated';
 import { unwrap } from '$lib/api/resource.svelte';
 
 /**
- * Trip details by id, fetched once per page load: the timetable is static, and the line sheet
- * and the "kam jedete" filter both read times at many stops of the same few trips.
+ * Trip details by id, kept until `forgetTrips`: the line sheet and the "kam jedete" filter both
+ * read times at many stops of the same few trips.
  */
 const cache = new Map<number, Promise<TripDetail>>();
 /** The same trips once they have arrived. */
 const known = new Map<number, TripDetail>();
 
-/** Forgets every timetable, after the administrator changed something. */
+/** Forgets every timetable, because any of them may have changed. */
 export function forgetTrips() {
   cache.clear();
   known.clear();

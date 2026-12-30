@@ -31,7 +31,7 @@ public class TripExceptionHandler {
     return positive(name);
   }
 
-  // Same wording as the phase-3 handlers: lines say "Invalid line ID", stops "Invalid stop ID".
+  // Same wording as InvalidRequestHandler: lines say "Invalid line ID", stops "Invalid stop ID".
   // Every TripController path variable is named, so the neutral fallback is only a safety net.
   private static ApiError positive(String name) {
     return new ApiError(

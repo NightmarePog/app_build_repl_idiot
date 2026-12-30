@@ -25,10 +25,6 @@ record CrudDocumentation(String operationId, String summary, String status, Stri
     return mutation("update", "Update a ", "200", "updated", resource);
   }
 
-  static CrudDocumentation patch(String resource) {
-    return mutation("patch", "Partially update a ", "200", "updated", resource);
-  }
-
   static CrudDocumentation delete(String resource) {
     return mutation("delete", "Delete a ", "204", "deleted", resource);
   }

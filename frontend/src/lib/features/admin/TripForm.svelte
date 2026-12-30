@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import {
@@ -101,7 +101,7 @@
   /** Fills the stops of the chosen route, timed like the first trip that already runs there. */
   async function useRoute() {
     const own = trip?.route_id === routeId ? trip.id : undefined;
-    await useModel(own ?? untrack(() => others.at(0)?.id ?? null));
+    await useModel(own ?? others.at(0)?.id ?? null);
   }
 
   async function useModel(id: number | null) {

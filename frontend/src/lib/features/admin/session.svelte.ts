@@ -67,7 +67,7 @@ export function currentSession() {
   return session;
 }
 
-export function isExpired(value: Session) {
+function isExpired(value: Session) {
   return value.expiresAt <= Date.now();
 }
 

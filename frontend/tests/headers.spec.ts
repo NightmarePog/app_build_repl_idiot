@@ -9,8 +9,9 @@ test('response headers stay far below what the hosting accepts', async ({ reques
     '/lines',
     '/lines/1',
     '/trips/1',
-    '/planner',
-    '/status'
+    '/connections',
+    '/contact',
+    '/terms'
   ];
   const admin = ['', '/login', '/stops/new', '/lines/1', '/lines/1/routes/new', '/trips/1'];
   for (const path of [...paths, ...admin.map((section) => `/admin${section}`)]) {
@@ -20,6 +21,7 @@ test('response headers stay far below what the hosting accepts', async ({ reques
       .reduce((sum, { name, value }) => sum + name.length + value.length + 4, 0);
     expect(size, path).toBeLessThan(2048);
     // The browser still learns early which scripts the page needs.
-    if (response.ok()) expect(await response.text(), path).toContain('rel="modulepreload"');
+    expect(response.ok(), path).toBe(true);
+    expect(await response.text(), path).toContain('rel="modulepreload"');
   }
 });

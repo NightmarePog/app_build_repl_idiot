@@ -38,10 +38,6 @@ public class OpenApiOperationConfiguration {
                     .map(ignored -> CrudDocumentation.update(resource)))
         .or(
             () ->
-                Optional.ofNullable(handler.getMethodAnnotation(ApiPatch.class))
-                    .map(ignored -> CrudDocumentation.patch(resource)))
-        .or(
-            () ->
                 Optional.ofNullable(handler.getMethodAnnotation(ApiDelete.class))
                     .map(ignored -> CrudDocumentation.delete(resource)));
   }

@@ -20,7 +20,11 @@ const frame = (x: number, y: number): LngLat => [
   NORTH + (y / 100) * (SOUTH - NORTH)
 ];
 
-const metres = (a: LngLat, b: LngLat) => Math.hypot((a[0] - b[0]) * LNG_M, (a[1] - b[1]) * LAT_M);
+/** How much shorter a degree east is than a degree north here. */
+export const SQUEEZE = LNG_M / LAT_M;
+
+export const metres = (a: LngLat, b: LngLat) =>
+  Math.hypot((a[0] - b[0]) * LNG_M, (a[1] - b[1]) * LAT_M);
 
 const ANCHORS = Object.entries(STOP_PLACES).map(([name, place]) => {
   const at = frame(...place);
@@ -73,5 +77,3 @@ export function seededNear(at: LngLat): string | null {
     .sort((a, b) => a.distance - b.distance)[0];
   return nearest.distance <= 100 ? nearest.name : null;
 }
-
-export { metres };

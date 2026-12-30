@@ -12,4 +12,4 @@ public record LineResponse(
     @Schema(maxLength = 20, example = "42") String number,
     @Schema(maxLength = 255, example = "Campus Express") String name,
     @Schema(maxLength = 50, example = "bus") String type,
-    @Schema(pattern = "^#[0-9A-Fa-f]{6}$", example = "#4F46E5") String color) {}
+    @Schema(pattern = LineRequest.COLOR, example = "#4F46E5") String color) {}

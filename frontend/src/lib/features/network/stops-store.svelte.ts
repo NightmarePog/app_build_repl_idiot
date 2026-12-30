@@ -15,7 +15,7 @@ export function stopsFailed() {
   return failed;
 }
 
-/** Counts the changes made in the administration; an answer from before one is out of date. */
+/** Counts the refreshes; an answer asked for before the latest one is out of date. */
 let generation = 0;
 
 export function loadStops(signal?: AbortSignal): Promise<void> {

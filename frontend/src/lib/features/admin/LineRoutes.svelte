@@ -24,13 +24,13 @@
   <div class="routes">
     {#each BOUNDS as { bound, label } (bound)}
       {@const route = line.routes.find((item) => item.bound === bound)}
+      {@const count = route ? tripsOf(route) : 0}
       <article aria-labelledby={`route-${bound}`}>
         <header>
           <h3 id={`route-${bound}`}>
             {label}{#if route}<span>směr {route.direction}</span>{/if}
           </h3>
           {#if route}
-            {@const count = tripsOf(route)}
             <p>
               {czechCount(route.stops.length, 'zastávka', 'zastávky', 'zastávek')},
               <a
@@ -43,9 +43,9 @@
         </header>
         {#if route}
           <!-- With trips the stops stay, with both routes the direction does too. -->
-          {@const fixed = tripsOf(route) > 0 && line.routes.length > 1}
+          {@const fixed = count > 0 && line.routes.length > 1}
           <RouteStops stops={route.stops} color={line.color} />
-          {#if tripsOf(route)}
+          {#if count}
             <p class="locked">
               <Lock class="size-4" aria-hidden="true" />Zastávky půjde měnit, až na trase nebudou
               žádné spoje.

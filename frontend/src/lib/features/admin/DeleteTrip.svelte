@@ -18,7 +18,6 @@
   title={`Smazat spoj s odjezdem ${trip.departure_time}?`}
   kept="Spoj zůstal"
   call={(signal) => deleteTrip({ path: { tripId: trip.id }, signal })}
-  refusedTitle="Spoj nejde smazat"
   {onclose}
   {ondeleted}
 >
@@ -26,5 +25,4 @@
     Linka {trip.line.number} z {trip.origin.name} do {trip.destination.name}. Smaže se celý jízdní
     řád spoje a cestující ho přestanou vidět v odjezdech. Vrátit to nejde.
   </p>
-  {#snippet refused()}<p>Zkuste to prosím za chvíli znovu.</p>{/snippet}
 </DeleteRecord>

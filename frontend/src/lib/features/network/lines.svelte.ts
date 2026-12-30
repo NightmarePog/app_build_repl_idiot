@@ -86,7 +86,7 @@ function apply(details: LineDetail[]) {
   LINE_IDS.splice(0, LINE_IDS.length, ...details.map((line) => line.number));
 }
 
-/** Counts the changes made in the administration; an answer from before one is out of date. */
+/** Counts the refreshes; an answer asked for before the latest one is out of date. */
 let generation = 0;
 
 /** Fetches the network once; later calls reuse the result or the request in flight. */

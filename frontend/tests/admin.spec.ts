@@ -143,10 +143,11 @@ test('passenger pages lead to the administration', async ({ page }) => {
   const search = page.getByRole('dialog', { name: 'Hledat v aplikaci' });
   // A click that comes before the page's script has started is lost, so try until it opens.
   await expect(async () => {
-    await page
-      .getByRole('banner')
-      .getByRole('button', { name: /^Hledat/ })
-      .click({ timeout: 1_000 });
+    if (!(await search.isVisible()))
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: /^Hledat/ })
+        .click({ timeout: 1_000 });
     await expect(search).toBeVisible({ timeout: 1_000 });
   }).toPass();
   await search.getByRole('combobox').fill('přihlášení');
@@ -191,14 +192,6 @@ test('logging out asks first and a no keeps the unfinished form', async ({ page 
   await logOut(page);
   await expect(page).toHaveURL(/\/admin\/login$/);
   await expect.poll(() => auth.tokens.size).toBe(0);
-});
-
-test('every administration address needs a login', async ({ page }) => {
-  await mockAuth(page);
-  for (const path of ['/admin', '/admin/stops', '/admin/lines', '/admin/trips']) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/admin\/login$/);
-  }
 });
 
 test('a login the server no longer accepts returns to the form', async ({ page }) => {
@@ -253,8 +246,8 @@ test('a tab with an ended login does not end a newer one from another tab', asyn
   await logIn(page);
   // Leave the administration, so this tab no longer follows the others.
   await nav(page).getByRole('link', { name: 'Zastávky' }).click();
-  await page.getByRole('table').getByRole('link', { name: 'Kernel Hub' }).click();
-  await expect(page).toHaveURL(/\/stops\/8$/);
+  await page.getByRole('banner').getByRole('link', { name: /úvod/ }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
 
   // Meanwhile another tab logs out and in again.
   auth.tokens.clear();

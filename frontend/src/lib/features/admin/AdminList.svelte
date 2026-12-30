@@ -5,7 +5,7 @@
   import LoadingState from '$lib/components/LoadingState.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
   import PageState from '$lib/components/PageState.svelte';
-  import { normalize } from '$lib/features/stops/filter';
+  import { fold } from '$lib/features/planner/planner-core';
   import { PAGE_KINDS } from '$lib/page-kinds';
   import { Button } from '$lib/ui/button';
   import AdminNotice from './AdminNotice.svelte';
@@ -33,7 +33,7 @@
     /** What the search looks in. */
     text: (item: T) => string;
     /** The way to a form for a new record. */
-    add?: { href: string; label: string };
+    add: { href: string; label: string };
     /** Shows only some of the records, and says which. */
     scope?: { label: string; keep: (item: T) => boolean; all: { href: string; label: string } };
     head: Snippet;
@@ -45,9 +45,9 @@
   const all = $derived((resource.data ?? []).filter((item) => scope?.keep(item) ?? true));
   /** Every word has to match, in any order: "kernel b" finds line B at Kernel Hub. */
   const rows = $derived.by(() => {
-    const words = normalize(query).split(/\s+/).filter(Boolean);
+    const words = fold(query).split(/\s+/).filter(Boolean);
     return all.filter((item) => {
-      const haystack = normalize(text(item));
+      const haystack = fold(text(item));
       return words.every((word) => haystack.includes(word));
     });
   });
@@ -62,9 +62,7 @@
 
 <div class="heading">
   <PageHeader kind={PAGE_KINDS.admin.label} icon={PAGE_KINDS.admin.icon} {title} />
-  {#if add}
-    <Button href={add.href}><Plus data-icon="inline-start" aria-hidden="true" />{add.label}</Button>
-  {/if}
+  <Button href={add.href}><Plus data-icon="inline-start" aria-hidden="true" />{add.label}</Button>
 </div>
 
 <AdminNotice />

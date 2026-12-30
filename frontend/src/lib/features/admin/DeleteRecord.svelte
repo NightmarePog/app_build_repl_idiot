@@ -19,10 +19,10 @@
     /** "Zastávka zůstala", said when nothing was deleted. */
     kept: string;
     call: (signal: AbortSignal) => Promise<{ error?: unknown; response?: Response }>;
-    /** "Zastávku nejde smazat" */
-    refusedTitle: string;
+    /** "Zastávku nejde smazat", for records that others can depend on. */
+    refusedTitle?: string;
     /** What has to be done first, from the server's answer. */
-    refused: Snippet<[Conflict]>;
+    refused?: Snippet<[Conflict]>;
     onclose: () => void;
     ondeleted: () => void;
     children: Snippet;
@@ -40,13 +40,13 @@
     busy = false;
     // Deleted by somebody else a moment ago: the result is what was asked for.
     if (result.kind === 'done' || result.kind === 'missing') ondeleted();
-    else if (result.kind === 'conflict') conflict = result;
+    else if (result.kind === 'conflict' && refused) conflict = result;
     else failure = result.kind === 'login' ? 'login' : 'unavailable';
   }
 </script>
 
-{#if conflict}
-  <ConfirmDialog title={refusedTitle} dismiss="Rozumím" {onclose}>
+{#if conflict && refused}
+  <ConfirmDialog title={refusedTitle ?? title} dismiss="Rozumím" {onclose}>
     {@render refused(conflict.body)}
   </ConfirmDialog>
 {:else}

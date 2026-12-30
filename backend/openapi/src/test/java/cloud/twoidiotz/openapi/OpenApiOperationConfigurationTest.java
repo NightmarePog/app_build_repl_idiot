@@ -26,7 +26,7 @@ class OpenApiOperationConfigurationTest {
 
   @Test
   void documentsEachMutationWithoutChangingSuccessResponses() throws Exception {
-    for (var method : List.of("create", "update", "patch", "delete")) {
+    for (var method : List.of("create", "update", "delete")) {
       var status =
           switch (method) {
             case "create" -> "201";
@@ -102,9 +102,6 @@ class OpenApiOperationConfigurationTest {
 
     @ApiPut("/stops/{id}")
     public void update() {}
-
-    @ApiPatch("/stops/{id}")
-    public void patch() {}
 
     @ApiDelete("/stops/{id}")
     public void delete() {}

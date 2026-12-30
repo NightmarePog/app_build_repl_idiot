@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Phase-4 timetable reads. The timetable is the same every day and the contract has no date
- * parameter, so nothing is filtered by date: 404 only means the line, trip or stop does not exist.
+ * Timetable reads. The timetable is the same every day and the contract has no date parameter, so
+ * nothing is filtered by date: 404 only means the line, trip or stop does not exist.
  */
 @RestController
 @RequiredArgsConstructor

@@ -32,7 +32,7 @@
   {text}
 >
   {#snippet head()}
-    <th scope="col" class="name">Název</th>
+    <th scope="col">Název</th>
     <th scope="col">Linky</th>
     {#each EQUIPMENT as { value, label } (value)}
       <th scope="col" class="equipment">{label}</th>

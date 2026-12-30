@@ -1,4 +1,4 @@
-import { metres } from './place';
+import { metres, SQUEEZE } from './place';
 import { ROUTE_COORDS, ROUTE_STOPS, STOP_COORDS, type LngLat } from './routes.geo';
 
 /** How far from a known street a stop may be to still be reached along it. */
@@ -13,9 +13,9 @@ function closest(path: LngLat[], target: LngLat) {
   for (let index = 0; index < path.length - 1; index++) {
     const [a, b] = [path[index], path[index + 1]];
     // Squeezed east to west like the map, so "closest" means closest on the ground.
-    const dx = (b[0] - a[0]) * 0.643;
+    const dx = (b[0] - a[0]) * SQUEEZE;
     const dy = b[1] - a[1];
-    const along = (target[0] - a[0]) * 0.643 * dx + (target[1] - a[1]) * dy;
+    const along = (target[0] - a[0]) * SQUEEZE * dx + (target[1] - a[1]) * dy;
     const share = Math.min(1, Math.max(0, along / (dx * dx + dy * dy || 1)));
     const at: LngLat = [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
     const distance = metres(at, target);

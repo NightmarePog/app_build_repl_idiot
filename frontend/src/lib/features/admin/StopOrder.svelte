@@ -1,11 +1,12 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { ChevronDown, ChevronUp, CircleAlert, GripVertical, X } from '@lucide/svelte';
+  import { ChevronDown, ChevronUp, GripVertical, X } from '@lucide/svelte';
   import type { Stop } from '$lib/api/generated';
   import { isPale } from '$lib/features/lines/line-style';
-  import { fold } from '$lib/features/planner/planner';
+  import { fold } from '$lib/features/planner/planner-core';
   import StopPicker from '$lib/features/planner/StopPicker.svelte';
+  import FieldError from './FieldError.svelte';
   import { motionMs } from '$lib/motion';
 
   /** The stops of a route in travel order: dragged or moved by buttons, added by name. */
@@ -167,7 +168,7 @@
     onpick={add}
   />
   {#if error}
-    <p class="error" role="alert"><CircleAlert class="size-4" aria-hidden="true" />{error}</p>
+    <div class="error"><FieldError role="alert" text={error} /></div>
   {/if}
 </div>
 <p class="sr-only" aria-live="polite">{said}</p>
@@ -307,26 +308,15 @@
     font-weight: 500;
   }
   .error {
-    display: flex;
-    gap: 0.375rem;
     margin-top: 0.375rem;
-    color: var(--destructive);
-    font-size: var(--fs-sm);
-    font-weight: var(--weight-semibold);
-  }
-  .error :global(svg) {
-    flex: none;
-    margin-top: 0.1em;
   }
   @media (max-width: 639px) {
     li {
       gap: 0.375rem;
+      min-height: 3.25rem;
     }
     .grip {
       width: 1.5rem;
-    }
-    li {
-      min-height: 3.25rem;
     }
   }
   @media (max-width: 359px) {

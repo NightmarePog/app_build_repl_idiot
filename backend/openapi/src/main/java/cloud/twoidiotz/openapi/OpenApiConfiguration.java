@@ -11,7 +11,8 @@ import org.springframework.context.annotation.Import;
         @Info(
             title = "Think different Transit API",
             version = "1.2.0",
-            description = "API for managing public transport stops in Think different Academy."),
+            description =
+                "API for the public transport of Think different Academy: stops, lines, routes, trips, connections and administrator login."),
     servers = @Server(url = "/api/v1"))
 @Configuration(proxyBeanMethods = false)
 @Import({

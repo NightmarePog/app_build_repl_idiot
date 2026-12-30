@@ -45,7 +45,8 @@
   import StopSummary from './StopSummary.svelte';
   import StopPeek from './StopPeek.svelte';
   import { AMENITIES, type AmenityValue } from './amenities';
-  import { filterStops, normalize, parseLine } from './filter';
+  import { fold } from '$lib/features/planner/planner-core';
+  import { filterStops, parseLine } from './filter';
   import { rememberStop } from './selected-stop';
   import { mapSearch } from '$lib/map-search.svelte';
   import LineSummary from '$lib/features/lines/LineSummary.svelte';
@@ -177,8 +178,8 @@
   /** The header search filters the line list too, by number or name, ignoring accents. */
   const shownLines = $derived(
     LINE_IDS.filter((id) => {
-      const needle = normalize(query);
-      return !needle || normalize(`${id} ${LINES[id].name}`).includes(needle);
+      const needle = fold(query);
+      return !needle || fold(`${id} ${LINES[id].name}`).includes(needle);
     })
   );
 

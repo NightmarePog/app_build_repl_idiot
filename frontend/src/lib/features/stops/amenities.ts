@@ -31,12 +31,11 @@ export const AMENITIES = [
 /** Everything a stop can be equipped with, for its own page and the administration. */
 export const EQUIPMENT = [
   ...AMENITIES,
-  { value: 'bench', field: 'has_bench', label: 'Lavička', short: 'Lavička', icon: Armchair },
+  { value: 'bench', field: 'has_bench', label: 'Lavička', icon: Armchair },
   {
     value: 'display',
     field: 'has_display',
     label: 'Informační tabule',
-    short: 'Tabule',
     icon: MonitorDot
   }
 ] as const;

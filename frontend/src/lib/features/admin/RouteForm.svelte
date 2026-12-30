@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ArrowDownUp, CircleAlert, Lock } from '@lucide/svelte';
+  import { ArrowDownUp, Lock } from '@lucide/svelte';
   import {
     createRoute,
     updateRoute,
@@ -19,6 +19,7 @@
   import { Button } from '$lib/ui/button';
   import AdminForm from './AdminForm.svelte';
   import DeleteRoute from './DeleteRoute.svelte';
+  import FieldError from './FieldError.svelte';
   import RouteStops from './RouteStops.svelte';
   import StopOrder from './StopOrder.svelte';
   import { BOUNDS } from './line-input';
@@ -129,9 +130,7 @@
 </script>
 
 {#snippet problem(id: string, text: string | undefined)}
-  {#if text}
-    <p class="error" {id}><CircleAlert class="size-4" aria-hidden="true" />{text}</p>
-  {/if}
+  {#if text}<FieldError {id} {text} />{/if}
 {/snippet}
 
 <AdminForm
@@ -284,7 +283,6 @@
   }
   legend,
   h2 {
-    margin-bottom: 0.5rem;
     font-size: var(--fs-base);
     font-weight: var(--weight-strong);
   }
@@ -348,20 +346,8 @@
     display: grid;
     gap: 0.75rem;
   }
-  h2 {
-    margin-bottom: 0;
-  }
-  .error {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 0.375rem;
-    color: var(--destructive);
-    font-size: var(--fs-sm);
-    font-weight: var(--weight-semibold);
-  }
-  .error :global(svg) {
-    flex: none;
-    margin-top: 0.1em;
+  legend {
+    margin-bottom: 0.5rem;
   }
   .map {
     --map-ratio: 1;

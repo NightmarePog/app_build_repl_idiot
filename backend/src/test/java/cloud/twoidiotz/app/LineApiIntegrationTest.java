@@ -95,7 +95,7 @@ class LineApiIntegrationTest {
   }
 
   @Test
-  void generatesDistinctIdsAndIgnoresClientIds() throws Exception {
+  void generatesDistinctIdsAndRejectsClientIds() throws Exception {
     var first = mapper.readTree(request("POST", "/lines", INPUT, true).body()).get("id").asLong();
     var second =
         mapper
@@ -173,7 +173,7 @@ class LineApiIntegrationTest {
   }
 
   @Test
-  void mutationsNeedTheAdminKey() throws Exception {
+  void mutationsNeedALogin() throws Exception {
     var count = lines.count();
     assertError(401, request("POST", "/lines", INPUT, false));
     assertError(401, request("PUT", "/lines/1", INPUT, false));

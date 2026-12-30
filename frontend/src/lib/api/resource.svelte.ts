@@ -1,16 +1,7 @@
 import { untrack } from 'svelte';
 import { onReturn } from './returning';
 
-/**
- * One fetch pattern for every page: abort on change, 10 s timeout, retry, and a typed failure.
- * `load` throws a `ResourceError` ('missing' for a 404 or a 400 bad id, anything else
- * 'unavailable'); `unwrap`
- * does that mapping for a generated SDK call. While a retry loads, the previous data stays on
- * screen (`loading` is true). When `key` changes (another trip, another line) the old data is
- * dropped at once, so a page never shows the previous record under the new id. A `live` resource
- * also loads again when somebody comes back to the window; that shows nothing unless it succeeds
- * or the record is gone.
- */
+/** Why a load failed: there is no such record, or the server did not give it. */
 export class ResourceError extends Error {
   constructor(readonly kind: 'missing' | 'unavailable') {
     super(kind);
@@ -26,6 +17,14 @@ export async function unwrap<T>(call: Promise<{ data?: T; response?: Response }>
   return data;
 }
 
+/**
+ * One fetch pattern for every page: abort on change, 10 s timeout, retry, and a typed failure.
+ * `load` throws a `ResourceError`; `unwrap` does that for a generated SDK call. While a retry
+ * loads, the previous data stays on screen (`loading` is true). When `key` changes (another trip,
+ * another line) the old data is dropped at once, so a page never shows the previous record under
+ * the new id. A `live` resource also loads again when somebody comes back to the window; that
+ * shows nothing unless it succeeds or the record is gone.
+ */
 export function createResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
   key: () => unknown = () => null,

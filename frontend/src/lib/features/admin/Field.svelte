@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { CircleAlert } from '@lucide/svelte';
+  import FieldError from './FieldError.svelte';
 
   type Control = {
     id: string;
@@ -40,9 +40,7 @@
     'aria-describedby': describedBy
   })}
   {#if error}
-    <p class="error" id={`${id}-error`}>
-      <CircleAlert class="size-4" aria-hidden="true" />{error}
-    </p>
+    <FieldError id={`${id}-error`} text={error} />
   {/if}
   {#if hint}<p class="hint" id={`${id}-hint`}>{hint}</p>{/if}
 </div>
@@ -67,7 +65,7 @@
     font-size: var(--fs-sm);
     font-weight: 500;
   }
-  .field :global(:is(input:not([type='checkbox']), select)) {
+  .field :global(:is(input, select)) {
     width: 100%;
     height: 2.75rem;
     padding: 0 0.875rem;
@@ -89,22 +87,10 @@
     outline: none;
     box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 22%, transparent);
   }
-  .field :global(:is(input, select)[aria-invalid='true']:not([type='checkbox'])) {
+  .field :global(:is(input, select)[aria-invalid='true']) {
     border-color: var(--destructive);
   }
   .field :global(:is(input, select)[aria-invalid='true']:focus-visible) {
     box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 25%, transparent);
-  }
-  .error {
-    display: flex;
-    gap: 0.375rem;
-    color: var(--destructive);
-    font-size: var(--fs-sm);
-    font-weight: var(--weight-semibold);
-    line-height: 1.35;
-  }
-  .error :global(svg) {
-    flex: none;
-    margin-top: 0.1em;
   }
 </style>

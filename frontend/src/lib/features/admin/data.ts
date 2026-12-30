@@ -27,20 +27,25 @@ export async function fetchLines(signal: AbortSignal): Promise<LineDetail[]> {
 
 export type LineWithTrips = { line: LineDetail; trips: TripSummary[] };
 
+/** The id in an address; one that cannot be an id names no record. */
+function recordId(id: string) {
+  if (!/^\d{1,15}$/.test(id)) throw new ResourceError('missing');
+  return Number(id);
+}
+
 /** One line and its trips; a missing record for an address that names none. */
 export async function fetchLine(id: string, signal: AbortSignal): Promise<LineWithTrips> {
-  if (!/^\d{1,15}$/.test(id)) throw new ResourceError('missing');
+  const lineId = recordId(id);
   const [line, trips] = await Promise.all([
-    unwrap(getLine({ path: { id: Number(id) }, signal })),
-    unwrap(listLineTrips({ path: { lineId: Number(id) }, signal }))
+    unwrap(getLine({ path: { id: lineId }, signal })),
+    unwrap(listLineTrips({ path: { lineId }, signal }))
   ]);
   return { line, trips };
 }
 
 /** One trip as it is now; passenger pages may still remember an older timetable. */
 export async function fetchTrip(id: string, signal: AbortSignal): Promise<TripDetail> {
-  if (!/^\d{1,15}$/.test(id)) throw new ResourceError('missing');
-  return unwrap(getTrip({ path: { tripId: Number(id) }, signal }));
+  return unwrap(getTrip({ path: { tripId: recordId(id) }, signal }));
 }
 
 /** Every trip of every line, in the order they leave. */

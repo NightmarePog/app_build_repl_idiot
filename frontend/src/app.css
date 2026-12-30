@@ -39,8 +39,8 @@
   --ring: var(--primary);
   --brand: var(--primary);
   --sign-marker: var(--board-led);
-  /* Platform display: always dark in both themes (brand black #1A1A1A), times in the brand
-     green #91F5AD (docs/brand); the palette has no amber or yellow. */
+  /* Platform display: times in the brand green (#91F5AD on dark, docs/brand); the palette has no
+     amber or yellow. */
   --board-bg: oklch(0.955 0.006 85);
   --board-fg: oklch(0.21 0.008 70);
   --board-muted: oklch(0.42 0.012 70);
@@ -97,14 +97,12 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --loop-fast: 0.7s;
   /* Looping motion: a slow breathing glow and a quicker live pulse. */
-  --loop-slow: 2.4s;
   --loop-pulse: 1.4s;
   /* Delay between rows when a list enters, the same for every list. */
   --motion-stagger: 35ms;
   --radius-pill: var(--radius);
-  /* Elevation: a raised card (board, ticket) and a ring around a highlighted marker. */
+  /* Elevation: a raised card (board, ticket). */
   --shadow-raised: 0 20px 40px -24px oklch(0.21 0.008 70 / 0.45);
-  --ring-halo: 0 0 0 4px color-mix(in oklch, var(--line, var(--primary)) 22%, transparent);
   --weight-semibold: 600;
   --lamp: oklch(0.9 0.11 88);
   --header-h: 3.5rem;

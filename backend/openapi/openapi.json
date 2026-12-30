@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "description": "API for managing public transport stops in Think different Academy.",
+    "description": "API for the public transport of Think different Academy: stops, lines, routes, trips, connections and administrator login.",
     "title": "Think different Transit API",
     "version": "1.2.0"
   },

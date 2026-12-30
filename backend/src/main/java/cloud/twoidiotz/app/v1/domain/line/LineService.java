@@ -75,7 +75,7 @@ public class LineService {
   }
 
   private static LineRouteResponse toRoute(RouteModel route) {
-    // Deleting a stop removes its route_stop row, which leaves a gap (null) in the ordered list.
+    // Positions written before V25 may have gaps, which Hibernate reads as null.
     var present = route.getStops().stream().filter(Objects::nonNull).toList();
     var stops =
         IntStream.range(0, present.size())

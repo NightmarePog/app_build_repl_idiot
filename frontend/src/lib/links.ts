@@ -64,7 +64,7 @@ export function isDetailView(pathname: string | undefined) {
   return pathname !== undefined && DETAIL.test(pathname);
 }
 
-/** The administration (and its login) uses the full width of the header for tables. */
+/** The administration, its login included. */
 export function isAdminView(pathname: string | undefined) {
   return pathname !== undefined && /^\/admin(?:\/|$)/.test(pathname);
 }

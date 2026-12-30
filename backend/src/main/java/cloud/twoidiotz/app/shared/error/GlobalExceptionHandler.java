@@ -45,15 +45,15 @@ public class GlobalExceptionHandler {
     return new ApiError("Not found");
   }
 
-  // E.g. a route_stop change that would break a timetable (route_stop_keep_timetable).
+  // E.g. a stop deleted while a route that uses it is being saved.
   @ExceptionHandler(DataIntegrityViolationException.class)
   @ResponseStatus(HttpStatus.CONFLICT)
   public ApiError conflict() {
     return new ApiError("Conflicts with existing data");
   }
 
-  // Deferred timetable triggers fail at COMMIT, after the JPA flush, so Spring wraps the
-  // violation in a TransactionSystemException instead of a DataIntegrityViolationException.
+  // Safety net: TripRepository runs the deferred timetable checks before the commit. One that
+  // fails at COMMIT reaches Spring as a TransactionSystemException.
   @ExceptionHandler(org.springframework.transaction.TransactionSystemException.class)
   public org.springframework.http.ResponseEntity<ApiError> commitFailed(
       org.springframework.transaction.TransactionSystemException exception) {

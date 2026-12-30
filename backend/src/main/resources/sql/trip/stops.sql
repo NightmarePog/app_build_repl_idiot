@@ -1,5 +1,4 @@
--- stop_order is the stop's place in the route (route_stop.position, renumbered without the gaps
--- a deleted stop leaves), so it matches GET /lines/{id} even if a trip skips a stop.
+-- stop_order is the stop's place on the route counted from 1, as in GET /lines/{id}.
 WITH ordered AS (
     SELECT rs.id, rs.stop_id, rs.position,
         row_number() OVER (ORDER BY rs.position)::INT AS stop_order

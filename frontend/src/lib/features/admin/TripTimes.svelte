@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { CircleAlert } from '@lucide/svelte';
   import { isPale } from '$lib/features/lines/line-style';
+  import FieldError from './FieldError.svelte';
   import type { Minutes, TimeErrors, Times } from './trip-times';
 
   /** The timetable of a trip: arrival and departure at every stop of its route. */
@@ -85,9 +85,7 @@
         <tr class="wrong">
           <td colspan="3">
             {#each messages as message, order (message)}
-              <p id={`trip-error-${index + 1}-${order}`}>
-                <CircleAlert class="size-4" aria-hidden="true" />{message}
-              </p>
+              <FieldError id={`trip-error-${index + 1}-${order}`} text={message} />
             {/each}
           </td>
         </tr>
@@ -199,17 +197,6 @@
     position: relative;
     width: auto;
     padding: 0 0 0.5rem 1.75rem;
-  }
-  .wrong p {
-    display: flex;
-    gap: 0.375rem;
-    color: var(--destructive);
-    font-size: var(--fs-sm);
-    font-weight: var(--weight-semibold);
-  }
-  .wrong :global(svg) {
-    flex: none;
-    margin-top: 0.1em;
   }
   @media (max-width: 479px) {
     thead th + th,

@@ -23,8 +23,6 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Auth", description = "Administrator login")
 @RequiredArgsConstructor
 public class AuthController {
-  private static final String UNAUTHORIZED = "Missing, invalid or expired access token";
-
   private final AuthService auth;
 
   // No `consumes`: a body that is not JSON is malformed input (400), as the contract describes.
@@ -54,7 +52,7 @@ public class AuthController {
   @SecurityRequirement(name = "bearerAuth")
   @ApiResponse(
       responseCode = "401",
-      description = UNAUTHORIZED,
+      description = "Missing, invalid or expired access token",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -72,13 +70,6 @@ public class AuthController {
       summary = "Log out",
       description = "Invalidates the access token the request was sent with.")
   @ApiResponse(responseCode = "204", description = "Logged out")
-  @ApiResponse(
-      responseCode = "401",
-      description = UNAUTHORIZED,
-      content =
-          @Content(
-              mediaType = MediaType.APPLICATION_JSON_VALUE,
-              schema = @Schema(implementation = ApiError.class)))
   public void logout(
       @Parameter(hidden = true) @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false)
           String authorization) {
